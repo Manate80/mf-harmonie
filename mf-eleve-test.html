@@ -4672,6 +4672,8 @@ window.addEventListener('popstate', function(e) {
     history.pushState(e.state || { navType: 'init' }, '', location.href);
     return;
   }
+  // Retour pendant qu'un chant ouvert depuis un niveau est affiché : on le ferme, on retrouve la page du niveau.
+  if (document.getElementById('modal-chant-niveau')) { fermerChantNiveau(true); return; }
   // Retour pendant qu'une chanson est ouverte : on la referme (plein écran ou pas) et on retrouve la page d'avant.
   if (_chansonOuverteUid) {
     fermerChansonPleinEcran(true);
@@ -4775,6 +4777,7 @@ async function chargerPaiementEleve() {
 
 function showPage(id, btn) {
   mfArreterLectures();
+  const _mcn = document.getElementById('modal-chant-niveau'); if (_mcn) _mcn.remove();
   _chansonOuverteUid = null;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
   document.querySelectorAll('.td-btn').forEach(b => b.classList.remove('on'));
@@ -5223,6 +5226,37 @@ function ouvrirBasiqueEleve(cid) {
 function fermerBasiqueEleve() {
   const m = document.getElementById('modal-basique-eleve'); if (m) m.remove();
   if (!_memoTonaliteActive()) Object.keys(_htmlTransposeState).forEach(function(k){ if (k.indexOf('bq') === 0) delete _htmlTransposeState[k]; });
+}
+// ── Chant ouvert directement depuis un niveau (Débutant / Intermédiaire / Confirmé) : page du chant avec Parole + Vidéo,
+// sans passer par la Bibliothèque. Pas de plein écran forcé (l'élève le met sur la vidéo s'il veut). Retour / ✕ = page du niveau. ──
+function mfOuvrirChantNiveau(cid) {
+  const c = LS.getArr('chansons').find(function(x){ return String(x.id) === String(cid); });
+  if (!c) { toast('⚠ Chant introuvable'); return; }
+  if (c._leger) { toast('⏳ Chargement des chansons… réessaie dans quelques secondes'); return; }
+  const vieux = document.getElementById('modal-chant-niveau'); if (vieux) vieux.remove();
+  mfArreterLectures();
+  const uid = 'chn' + String(c.id || c.titre).replace(/[^a-zA-Z0-9]/g, '');
+  _chansonDataParUid[uid] = c;
+  const m = document.createElement('div');
+  m.id = 'modal-chant-niveau';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9000;background:var(--bg);display:flex;flex-direction:column;';
+  m.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border-bottom:1px solid var(--border);">'
+    + '<button onclick="fermerChantNiveau()" class="fullscreen-close" aria-label="Fermer">✕</button>'
+    + '<div style="flex:1;min-width:0;font-weight:700;font-size:14px;color:var(--orL);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.titre || '') + '</div></div>'
+    + '<div id="body-' + uid + '" data-construit="1" data-mode-biblio="starter" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 40px;"></div>';
+  document.body.appendChild(m);
+  const body = document.getElementById('body-' + uid);
+  const avantMode = window._biblioMode, avantDirect = window._starterDirect;
+  window._biblioMode = 'starter'; window._starterDirect = true;
+  try { body.innerHTML = buildCorpsChanson(c); }
+  finally { window._biblioMode = avantMode; window._starterDirect = avantDirect; }
+  _navPush('chantniveau', uid);
+}
+function fermerChantNiveau(depuisRetour) {
+  const m = document.getElementById('modal-chant-niveau'); if (!m) return;
+  if (!depuisRetour && history.state && history.state.navType === 'chantniveau') { history.back(); return; }
+  try { mfArreterLectures(); } catch (e) {}
+  m.remove();
 }
 // Bouton « Tonalité originale » de la fiche Basique ouverte en grand : retour en Do.
 function basiqueEleveOriginal(cid) {
@@ -5842,7 +5876,7 @@ function buildCorpsChanson(c) {
       mediaSta.audio,
       mediaSta.video,
       { id:'outils', label:'🛠️ Outils', html: buildOutilsChanson(subUidSta + 'o', _panesSta) }
-    ]);
+    ].filter(function(t) { return !(window._starterDirect && (t.id === 'audio' || t.id === 'outils')); })); // ouverture directe depuis les niveaux : Parole + Vidéo seulement
   }
 
   if (window._biblioMode === 'starter') return htmlStarter;
@@ -8832,7 +8866,7 @@ body{padding-top:34px;}
   window.mfShPickFermer = fermerPick;
   window.mfShPick = function(id){ var o = lireChants(); if (S.pick) o[S.pick] = String(id); ecrireChants(o); fermerPick(); var y = window.scrollY; render(); window.scrollTo(0, y); };
   window.mfShRetirer = function(cle){ var o = lireChants(); delete o[cle]; ecrireChants(o); var y = window.scrollY; render(); window.scrollTo(0, y); };
-  window.mfShOuvrirChant = function(id){ stopMetro(); try { ouvrirChansonDepuisApercu(id); } catch(e){} };
+  window.mfShOuvrirChant = function(id){ stopMetro(); try { mfOuvrirChantNiveau(id); } catch(e){ console.error(e); } };
   function rythmes(N){
     var sauve = lireChants();
     return (N.ry || []).map(function(x, i){
