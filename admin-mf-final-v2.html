@@ -13228,12 +13228,27 @@ function enregistrerChanson(){
 // 4) Scheduler unifié : bip + flèches planifiés sur LA MÊME horloge audio (AudioContext.currentTime) — plus de dérive.
 // 5) Durée de boucle arrondie vers le HAUT (jamais avant le dernier tap réel) — plus de déclenchement simultané.
 // 6) Timing stocké en temps musicaux (beats) : le rejeu suit le BPM courant, même si on le change en direct.
+// Une seule horloge : les flèches sont placées SUR la grille des temps (celle du bip), jamais sur une horloge à part.
+// Renvoie, pour le temps n, les taps qui tombent dans [n, n+1[ (en temps musicaux) et leur position d (0 à <1) dans ce temps.
+// Changer le BPM en direct ne peut donc plus décaler les flèches : elles se recalent à chaque temps.
+function _patTapsDansTemps(taps, L, debut, n, rattrapage) {
+  const res = []; if (!(L > 0)) return res;
+  const EPS = 1e-9, bas = rattrapage ? n - 2 : n;
+  for (let i = 0; i < taps.length; i++) {
+    const base = debut + taps[i].offsetBeats;
+    let k = Math.ceil((bas - base) / L - EPS / L); if (k < 0) k = 0;
+    const a = base + k * L;
+    if (a >= bas - EPS && a < n + 1 - EPS) res.push({ tap: taps[i], d: a - n });
+  }
+  return res;
+}
 let patBuilderState = { seq: '' };
 let patLoopState = {
   armed: false, running: false, recording: false, playing: false, ctx: null,
   nextBeatTime: 0, scheduleAhead: 0.1, beatIdx: 0, timerID: null, beatsPerMeasure: 4,
   recordStart: 0, arrowIndices: [], arrowPointer: 0, recordedTaps: [], loopBeats: 0,
-  nextLoopTime: 0, tapPointer: 0, nextLoopTapTime: 0
+  nextLoopTime: 0, tapPointer: 0, nextLoopTapTime: 0,
+  beatCount: 0, loopStart: 0, rattrapage: false
 };
 
 function patGetCtx() { if (!patLoopState.ctx) patLoopState.ctx = new (window.AudioContext || window.webkitAudioContext)(); return patLoopState.ctx; }
@@ -13398,22 +13413,16 @@ function patSchedulerTick() {
     if (voiceEl && voiceEl.checked) {
       patScheduleVisual((function(b){ return function(){ patSpeakBeat(b + 1); }; })(patLoopState.beatIdx), patLoopState.nextBeatTime);
     }
-    patLoopState.nextBeatTime += secParBeat;
-    patLoopState.beatIdx = (patLoopState.beatIdx + 1) % patLoopState.beatsPerMeasure;
-  }
-
-  // Rejeu des flèches, recalculé à CHAQUE tick avec le BPM courant : suit un changement de BPM en direct.
-  if (patLoopState.loopBeats > 0 && patLoopState.recordedTaps.length) {
-    while (patLoopState.nextLoopTapTime < ctx.currentTime + patLoopState.scheduleAhead) {
-      const tap = patLoopState.recordedTaps[patLoopState.tapPointer];
-      patScheduleVisual((function(idx){ return function(){ patPulseAnim(idx); }; })(tap.seqIndex), patLoopState.nextLoopTapTime);
-      patLoopState.tapPointer++;
-      if (patLoopState.tapPointer >= patLoopState.recordedTaps.length) {
-        patLoopState.tapPointer = 0;
-        patLoopState.nextLoopTime += patLoopState.loopBeats * secParBeat;
-      }
-      patLoopState.nextLoopTapTime = patLoopState.nextLoopTime + patLoopState.recordedTaps[patLoopState.tapPointer].offsetBeats * secParBeat;
+    // Rejeu des flèches : placées sur la MÊME grille que le bip, donc elles suivent le BPM à 100 % (même si on le change en direct).
+    if (patLoopState.loopBeats > 0 && patLoopState.recordedTaps.length) {
+      _patTapsDansTemps(patLoopState.recordedTaps, patLoopState.loopBeats, patLoopState.loopStart, patLoopState.beatCount, patLoopState.rattrapage).forEach(function(x){
+        patScheduleVisual((function(idx){ return function(){ patPulseAnim(idx); }; })(x.tap.seqIndex), patLoopState.nextBeatTime + x.d * secParBeat);
+      });
+      patLoopState.rattrapage = false;
     }
+    patLoopState.nextBeatTime += secParBeat;
+    patLoopState.beatCount++;
+    patLoopState.beatIdx = (patLoopState.beatIdx + 1) % patLoopState.beatsPerMeasure;
   }
 
   patLoopState.timerID = setTimeout(patSchedulerTick, 25);
@@ -13494,6 +13503,7 @@ function patPulseTap() {
     patLoopState.recording = true;
     patLoopState.recordStart = ctx.currentTime;
     patLoopState.beatIdx = 0;
+    patLoopState.beatCount = 0; patLoopState.rattrapage = false;
     patLoopState.nextBeatTime = ctx.currentTime + 0.05;
     patSchedulerTick();
   }
@@ -13521,8 +13531,10 @@ function patPulseTap() {
         const beatsRounded = Math.max(1, Math.ceil(dernierOffsetNormalise)); // vers le HAUT : jamais avant le dernier tap réel
         patLoopState.loopBeats = beatsRounded;
         patLoopState.tapPointer = 0;
-        patLoopState.nextLoopTime = patLoopState.recordStart + decalageInitial * secParBeatNow + patLoopState.loopBeats * secParBeatNow;
-        patLoopState.nextLoopTapTime = patLoopState.nextLoopTime + patLoopState.recordedTaps[0].offsetBeats * secParBeatNow;
+        // Début de la 1re boucle rejouée = fin de la boucle enregistrée, exprimé en temps musicaux sur la grille du bip
+        const finBoucleSec = patLoopState.recordStart + (decalageInitial + patLoopState.loopBeats) * secParBeatNow;
+        patLoopState.loopStart = patLoopState.beatCount + (finBoucleSec - patLoopState.nextBeatTime) / secParBeatNow;
+        patLoopState.rattrapage = true;
         const playBtn = document.getElementById('patgen-play-btn');
         if (playBtn) { playBtn.disabled = false; playBtn.style.borderColor = 'var(--or)'; playBtn.style.color = 'var(--orL)'; }
         toast('✅ Pattern capté : ' + patLoopState.arrowIndices.length + ' flèches sur ' + beatsRounded + ' temps');
@@ -13550,8 +13562,7 @@ function patPlayToggle() {
   patLoopState.beatIdx = 0;
   patLoopState.nextBeatTime = ctx.currentTime + 0.05;
   patLoopState.tapPointer = 0;
-  patLoopState.nextLoopTime = ctx.currentTime + 0.05;
-  patLoopState.nextLoopTapTime = patLoopState.nextLoopTime + patLoopState.recordedTaps[0].offsetBeats * secParBeatNow;
+  patLoopState.beatCount = 0; patLoopState.loopStart = 0; patLoopState.rattrapage = false;
   if (btn) btn.textContent = '⏹ Stop';
   patSchedulerTick();
 }
@@ -13725,7 +13736,7 @@ function _biblioEnsureState(uid) {
     mesure: parseInt(btn && btn.dataset.mesure) || 4,
     loopBeats: parseInt(btn && btn.dataset.loopbeats) || 4,
     taps: taps, beatIdx: 0, tapPointer: 0, timerID: null,
-    nextBeatTime: 0, nextLoopTime: 0, nextLoopTapTime: 0, scheduleAhead: 0.1
+    nextBeatTime: 0, beatCount: 0, loopStart: 0, nextLoopTime: 0, nextLoopTapTime: 0, scheduleAhead: 0.1
   };
   return _biblioPatState[uid];
 }
@@ -13761,8 +13772,7 @@ function _biblioPatStart(uid) {
   const secParBeatNow = 60 / _biblioGetBpm(uid);
   state.on = true; state.beatIdx = 0; state.tapPointer = 0;
   state.nextBeatTime = ctx.currentTime + 0.05;
-  state.nextLoopTime = ctx.currentTime + 0.05;
-  state.nextLoopTapTime = state.taps.length ? state.nextLoopTime + state.taps[0].offsetBeats * secParBeatNow : state.nextLoopTime;
+  state.beatCount = 0; state.loopStart = 0;
   const btn = document.getElementById('bp-play-' + uid);
   if (btn) { btn.textContent = '⏹ Stop'; btn.style.background = 'linear-gradient(135deg,#c0392b,#922b21)'; btn.style.color = '#fff'; }
   _biblioSchedulerTick(uid);
@@ -13817,21 +13827,13 @@ function _biblioSchedulerTick(uid) {
     if (state.opts.voix) {
       _biblioScheduleVisual((function(b){ return function(){ patSpeakBeat(b + 1); }; })(state.beatIdx), state.nextBeatTime);
     }
+    // flèches : placées sur la même grille que le bip (suivent le BPM à 100 %)
+    _patTapsDansTemps(state.taps, state.loopBeats, state.loopStart, state.beatCount, false).forEach(function(x){
+      _biblioScheduleVisual((function(idx){ return function(){ _biblioPulseAnim(uid, idx); }; })(x.tap.seqIndex), state.nextBeatTime + x.d * secParBeat);
+    });
     state.nextBeatTime += secParBeat;
+    state.beatCount++;
     state.beatIdx = (state.beatIdx + 1) % state.mesure;
-  }
-
-  if (state.taps.length) {
-    while (state.nextLoopTapTime < ctx.currentTime + state.scheduleAhead) {
-      const tap = state.taps[state.tapPointer];
-      _biblioScheduleVisual((function(idx){ return function(){ _biblioPulseAnim(uid, idx); }; })(tap.seqIndex), state.nextLoopTapTime);
-      state.tapPointer++;
-      if (state.tapPointer >= state.taps.length) {
-        state.tapPointer = 0;
-        state.nextLoopTime += state.loopBeats * secParBeat;
-      }
-      state.nextLoopTapTime = state.nextLoopTime + state.taps[state.tapPointer].offsetBeats * secParBeat;
-    }
   }
 
   state.timerID = setTimeout(function(){ _biblioSchedulerTick(uid); }, 25);
