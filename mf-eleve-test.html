@@ -8674,8 +8674,8 @@ body{padding-top:34px;}
 </script>
 <!-- ═══ VERSION TEST : Starter Ukulélé (nouvelle page) — ajout seulement, rien de l'existant n'est modifié ═══ -->
 <style>
-.sh-tabs{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border);background:var(--card2);margin:-16px -16px 14px;position:sticky;top:0;z-index:5;}
-.sh-tabs button{flex-shrink:0;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:12px 14px;min-height:44px;cursor:pointer;font-family:inherit;white-space:nowrap;}
+.sh-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border);background:var(--card2);margin:-16px -16px 14px;position:sticky;top:0;z-index:5;}
+.sh-tabs button{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:12px 4px;min-height:44px;cursor:pointer;font-family:inherit;text-align:center;}
 .sh-tabs button.on{color:var(--orL);border-bottom-color:var(--or);}
 .sh-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
 .sh-tag{background:rgba(201,146,42,.15);border:1px solid rgba(201,146,42,.4);color:var(--orL);font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;}
@@ -8769,7 +8769,7 @@ body{padding-top:34px;}
     }).join('');
   }
   function onglets(){
-    var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
+    var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
   function render(){
@@ -8780,7 +8780,6 @@ body{padding-top:34px;}
         + '<div class="sh-tags"><span class="sh-tag">Plaisir</span><span class="sh-tag">Oreille</span><span class="sh-tag">Bringue</span><span class="sh-tag">Chants de chez nous</span></div>'
         + '<div class="sh-sec">⏱ Métronome et flèches</div>' + metroHtml()
         + '<div class="sh-sec">📚 Mes niveaux</div>' + niveauxBlocs()
-        + '<div class="sh-sec">🛠 Autres outils</div>' + autresOutilsBlocs()
         + '<div class="sh-sec">⭐ Espace bonus</div>'
         + '<p style="font-size:14px;margin-bottom:8px;">Les accords et notions que je ne maîtrise pas assez pour te les expliquer vivent ici, avec de bonnes infos.</p>'
         + '<p style="font-size:12px;color:var(--muted);">Avec l\'abonnement coaching, tu peux avoir un retour personnalisé d\'un professeur du groupe, quand l\'un d\'eux peut t\'accompagner sur le sujet.</p>'
@@ -8809,10 +8808,6 @@ body{padding-top:34px;}
       + bloc('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'mfShNiv(\'debutant\')')
       + bloc('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'mfShNiv(\'intermediaire\')')
       + bloc('🌴', 'Confirmé', 'Kaïna, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
-  }
-  function autresOutilsBlocs(){
-    return bloc('🥁', 'Tous les patterns', 'Les frappes de chaque rythme', 'mfShOutil(\'frappes\')')
-      + bloc('📖', 'Lexique', 'Les mots utiles', 'mfShOutil(\'lexique-global\')');
   }
   function outilsBlocs(){
     return bloc('🎸', 'Accordeur', 'Accorder son ukulélé, réglages', 'mfShOutil(\'accordeur\')')
