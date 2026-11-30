@@ -8687,6 +8687,14 @@ body{padding-top:34px;}
 .sh-metro{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;background:var(--card2);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;}
 .sh-arrow{font-size:56px;line-height:1;color:var(--orL);height:64px;display:flex;align-items:center;}
 .sh-bpm{display:flex;align-items:center;gap:10px;}
+.sh-metro.petit{gap:6px;padding:8px 10px;}
+.sh-dots{display:flex;justify-content:center;gap:12px;}
+.sh-dot{width:16px;height:16px;border-radius:50%;background:var(--card2);border:2px solid var(--border);transition:all .1s;}
+.sh-dot.on{background:var(--or);border-color:var(--orL);box-shadow:0 0 10px var(--or);}
+.sh-dot.one{background:var(--rouge);border-color:#ff6b6b;box-shadow:0 0 14px var(--rouge);}
+.sh-count{font-family:Georgia,serif;font-size:34px;line-height:1;color:var(--cyan);min-height:38px;display:flex;align-items:center;gap:8px;}
+.sh-metro.petit .sh-bpm b{font-size:24px;min-width:60px;}
+.sh-metro.petit .sh-btn{min-height:36px;padding:6px 12px;}
 .sh-bpm b{font-family:Georgia,serif;font-size:32px;color:var(--orL);min-width:84px;text-align:center;}
 .sh-btn{min-width:44px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--border);background:var(--card);color:var(--blanc);font-weight:700;cursor:pointer;font-family:inherit;}
 .sh-btn.on{background:var(--or);color:#111;border-color:var(--orL);}
@@ -8700,7 +8708,7 @@ body{padding-top:34px;}
 </style>
 <script>
 (function(){
-  var S = { tab:'accueil', niv:'debutant', ouv:{}, bpm:80, mode:'bas', run:false };
+  var S = { tab:'accueil', niv:'debutant', ouv:{}, bpm:80, mode:'bas', mesure:4, run:false };
   var timer = null, tick = 0, actx = null;
   var ACC = {
     pas:[['C','Le plus simple pour commencer'],['Am','Presque pareil, un doigt'],['F','Un peu plus de doigts'],['G7','Pour bien tourner']],
@@ -8734,23 +8742,29 @@ body{padding-top:34px;}
 
   // ── Métronome + flèches ──
   function clic(fort){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = fort ? 1000 : 650; g.gain.value = fort ? 0.4 : 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.05); } catch(e){} }
-  function stopMetro(){ if (timer) { clearInterval(timer); timer = null; } S.run = false; var a = document.getElementById('sh-arrow'); if (a) a.textContent = '·'; var b = document.getElementById('sh-go'); if (b) { b.textContent = '▶ Démarrer'; b.classList.remove('on'); } }
+  function stopMetro(){ if (timer) { clearInterval(timer); timer = null; } S.run = false; document.querySelectorAll('.sh-dot').forEach(function(d){ d.classList.remove('on','one'); }); var c = document.getElementById('sh-count'); if (c) c.textContent = ''; var b = document.getElementById('sh-go'); if (b) { b.textContent = '▶ Démarrer'; b.classList.remove('on'); } }
   function startMetro(){
     stopMetro(); S.run = true; tick = 0;
-    var ms = 60000 / S.bpm / (S.mode === 'alt' ? 2 : 1);
-    function un(){ var bas = (S.mode === 'bas') || (tick % 2 === 0); var a = document.getElementById('sh-arrow'); if (a) a.textContent = bas ? '↓' : '↑'; clic(bas); tick++; }
+    var ms = 60000 / S.bpm;
+    function un(){
+      var i = tick % S.mesure;
+      document.querySelectorAll('.sh-dot').forEach(function(d, k){ d.classList.remove('on','one'); if (k === i) d.classList.add(i === 0 ? 'one' : 'on'); });
+      var c = document.getElementById('sh-count'); if (c) c.innerHTML = (i + 1) + ' <span style="font-size:22px;color:var(--orL);">↓</span>';
+      clic(i === 0); tick++;
+    }
     un(); timer = setInterval(un, ms);
     var b = document.getElementById('sh-go'); if (b) { b.textContent = '■ Arrêter'; b.classList.add('on'); }
   }
   window.mfShBpm = function(d){ S.bpm = Math.min(200, Math.max(40, S.bpm + d)); var e = document.getElementById('sh-bpmv'); if (e) e.textContent = S.bpm; if (S.run) startMetro(); };
-  window.mfShMode = function(m){ S.mode = m; ['bas','alt'].forEach(function(k){ var e = document.getElementById('sh-m-' + k); if (e) e.classList.toggle('on', k === m); }); if (S.run) startMetro(); };
+  window.mfShMesure = function(n){ S.mesure = n; stopMetro(); render(); };
   window.mfShGo = function(){ if (S.run) stopMetro(); else startMetro(); };
   function metroHtml(){
-    return '<div class="sh-metro"><div class="sh-arrow" id="sh-arrow">·</div>'
+    return '<div class="sh-metro petit"><div class="sh-dots">' + Array.apply(null, Array(S.mesure)).map(function(){ return '<div class="sh-dot"></div>'; }).join('') + '</div>'
+      + '<div class="sh-count" id="sh-count"></div>'
       + '<div class="sh-bpm"><button class="sh-btn" onclick="mfShBpm(-5)" aria-label="Moins vite">−</button><b><span id="sh-bpmv">' + S.bpm + '</span></b><button class="sh-btn" onclick="mfShBpm(5)" aria-label="Plus vite">+</button></div>'
-      + '<div class="muted" style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">BPM</div>'
-      + '<div class="sh-row"><button class="sh-btn ' + (S.mode === 'bas' ? 'on' : '') + '" id="sh-m-bas" onclick="mfShMode(\'bas\')">↓ bas, bas, bas</button><button class="sh-btn ' + (S.mode === 'alt' ? 'on' : '') + '" id="sh-m-alt" onclick="mfShMode(\'alt\')">↓↑ bas, haut</button></div>'
-      + '<button class="sh-btn" id="sh-go" style="min-width:180px;" onclick="mfShGo()">▶ Démarrer</button></div>';
+      + '<div class="muted" style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">BPM</div>'
+      + '<div class="sh-row">' + [2,3,4].map(function(n){ return '<button class="sh-btn ' + (S.mesure === n ? 'on' : '') + '" onclick="mfShMesure(' + n + ')">' + n + '/4</button>'; }).join('') + '</div>'
+      + '<button class="sh-btn" id="sh-go" style="min-width:150px;" onclick="mfShGo()">▶ Démarrer</button></div>';
   }
   function bloc(ico, t, d, act){ return '<div class="ap-bloc" onclick="' + act + '"><div class="ap-i">' + ico + '</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + d + '</div></div><div style="color:var(--muted);font-size:20px;">›</div></div>'; }
   function diag(nom){ try { var d = getAccordsEleveDict(); if (!d[nom]) return ''; return '<div class="sh-diag">' + genDiagEleve(nom) + '</div>'; } catch(e){ return ''; } }
