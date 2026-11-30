@@ -124,7 +124,7 @@ html,body{height:100%;background:var(--bg);color:var(--blanc);font-family:'Segoe
 .fullscreen-header{position:fixed;top:0;left:0;right:0;background:#0a0a0a;border-bottom:1px solid var(--border);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:2;transform:translateY(-100%);opacity:0;transition:transform .25s ease,opacity .25s ease;pointer-events:none;}
 .fullscreen-header.visible{transform:translateY(0);opacity:1;pointer-events:auto;}
 .fullscreen-titre{font-family:Georgia,serif;font-size:13px;color:var(--orL);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;}
-.fullscreen-close{background:#e74c3c;border:1px solid #ff8a7a;color:#fff;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;border-radius:6px;font-family:inherit;white-space:nowrap;flex-shrink:0;}
+.fullscreen-close{background:#e74c3c;border:1px solid #ff8a7a;color:#fff;padding:5px 14px;font-size:20px;line-height:1;font-weight:700;cursor:pointer;border-radius:6px;font-family:inherit;white-space:nowrap;flex-shrink:0;}
 .fullscreen-content{padding:20px 16px 40px;}
 .fullscreen-content .paroles-text{font-size:clamp(15px,4vw,20px);line-height:2.2;}
 .fullscreen-content .trad-text{font-size:clamp(14px,3.5vw,18px);line-height:2.0;}
@@ -351,7 +351,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 [id^="mfp-bloc-"]:fullscreen:not(:has(.mfp-bas-groupe)) .mfp-scene{max-height:none;aspect-ratio:auto;border-radius:0;}
 [id^="mfp-bloc-"]:fullscreen video{height:100%;object-fit:contain;}
 .mfp-btn-fermer{display:none;}
-[id^="mfp-bloc-"]:fullscreen .mfp-btn-fermer{display:block;position:absolute!important;top:6px!important;right:6px!important;left:auto!important;bottom:auto!important;z-index:11;padding:6px 12px;background:rgba(0,0,0,.75);border:1px solid #e74c3c;color:#e74c3c;border-radius:4px;cursor:pointer;font-size:13px;font-weight:700;}
+[id^="mfp-bloc-"]:fullscreen .mfp-btn-fermer{display:block;position:absolute!important;top:6px!important;right:6px!important;left:auto!important;bottom:auto!important;z-index:11;padding:4px 14px;background:rgba(0,0,0,.75);border:1px solid #e74c3c;color:#e74c3c;border-radius:4px;cursor:pointer;font-size:22px;line-height:1;font-weight:700;}
 [id^="mfp-bloc-"]:fullscreen .mfp-btn-ple{display:none;}
 [id^="mfp-bloc-"]:fullscreen .mfp-controles{position:absolute;left:0;right:0;bottom:0;z-index:15;background:linear-gradient(transparent,rgba(0,0,0,.9) 35%);opacity:0;pointer-events:none;transition:opacity .3s ease;}
 [id^="mfp-bloc-"]:fullscreen.mfp-revele .mfp-controles{opacity:1;pointer-events:auto;}
@@ -911,7 +911,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       <button onclick="zoomFS(-0.1)" style="background:rgba(201,146,42,.2);border:1px solid var(--or);color:var(--orL);padding:4px 9px;font-size:14px;cursor:pointer;border-radius:4px;font-family:inherit;flex-shrink:0;">−</button>
       <span id="fs-zoom-label" style="font-size:10px;color:var(--muted);min-width:30px;text-align:center;flex-shrink:0;">100%</span>
       <button onclick="zoomFS(0.1)" style="background:rgba(201,146,42,.2);border:1px solid var(--or);color:var(--orL);padding:4px 9px;font-size:14px;cursor:pointer;border-radius:4px;font-family:inherit;flex-shrink:0;">+</button>
-      <button class="fullscreen-close" onclick="fermerPleinEcran()">✕ Fermer</button>
+      <button class="fullscreen-close" aria-label="Fermer" onclick="fermerPleinEcran()">✕</button>
     </div>
   </div>
   <div class="fullscreen-content" id="fs-content"></div>
@@ -4672,22 +4672,21 @@ window.addEventListener('popstate', function(e) {
     history.pushState(e.state || { navType: 'init' }, '', location.href);
     return;
   }
-  // Tant qu'une chanson est ouverte (quel que soit l'onglet/sous-onglet affiché dedans — Parole,
-  // Vidéo, Audio…), on ignore complètement le geste retour au lieu d'essayer de deviner à quel
-  // niveau exact il faut revenir : les onglets imbriqués rendent ce calcul trop fragile. Seul un
-  // clic explicite sur l'en-tête de la chanson (ou Quitter) la referme.
+  // Retour pendant qu'une chanson est ouverte : on la referme (plein écran ou pas) et on retrouve la page d'avant.
   if (_chansonOuverteUid) {
-    const bodyPlein = document.getElementById('body-' + _chansonOuverteUid);
-    if (bodyPlein && bodyPlein.classList.contains('plein')) fermerChansonPleinEcran();
-    history.pushState(e.state || { navType: 'init' }, '', location.href);
+    fermerChansonPleinEcran(true);
     return;
   }
   const st = e.state;
   if (!st || !st.navType || st.navType === 'init') {
-    // Plus rien à défaire dans l'historique interne de l'appli : au lieu de laisser le
-    // glissement retour sortir accidentellement de l'espace élève, on repose une ancre pour
-    // rester dedans. La seule sortie possible reste le bouton Quitter/Déconnexion.
+    // Retour tout au début de l'historique : on repose une ancre pour ne pas sortir de l'espace élève
+    // (la seule sortie reste Quitter/Déconnexion) et on ramène à l'ACCUEIL si on n'y est pas déjà.
     history.pushState({ navType: 'init' }, '', location.href);
+    const pAcc = document.getElementById('page-accueil');
+    if (eleveActif && pAcc && !pAcc.classList.contains('on')) {
+      _navApplying = true;
+      try { showPage('accueil', document.querySelector('.td-btn[onclick*="\'accueil\'"]')); } finally { _navApplying = false; }
+    }
     return;
   }
   _navApplying = true;
@@ -5211,7 +5210,7 @@ function ouvrirBasiqueEleve(cid) {
   m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#111;display:flex;flex-direction:column;';
   const cidJs = String(c.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   m.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border-bottom:1px solid var(--border);">'
-    + '<button onclick="fermerBasiqueEleve()" class="fullscreen-close">✕ Fermer</button>'
+    + '<button onclick="fermerBasiqueEleve()" class="fullscreen-close" aria-label="Fermer">✕</button>'
     + '<div style="flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.titre || '') + '</div>'
     + (cle ? '<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--or);">Tonalité ' + _selecteurNotesEleve('basique-eleve-sel', "basiqueEleveChoisirNote('" + cidJs + "', this.value)", note) + '<button type="button" onclick="basiqueEleveOriginal(\'' + cidJs + '\')" style="background:none;border:1px solid var(--border);border-radius:12px;color:var(--muted);font-size:10px;cursor:pointer;padding:4px 10px;">↺ Original</button></div>' : '')
     + '</div>'
@@ -5616,7 +5615,7 @@ function buildCorpsChanson(c) {
       htmlVideo = '<div class="media-section" oncontextmenu="return false;" style="margin-left:-30px;margin-right:-30px;width:calc(100% + 60px);"><div class="media-label" style="padding:0 30px;">' + videoLabel + '</div>'
         + '<div id="mfp-bloc-' + cidVideo + '" style="background:var(--card2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden;position:relative;">'
         + '<button onclick="ouvrirPleinEcranVideo(\'' + cidVideo + '\')" class="mfp-btn-ple" style="position:absolute;top:6px;right:6px;z-index:10;padding:5px 8px;background:rgba(0,0,0,.6);border:1px solid var(--or);color:var(--orL);border-radius:4px;cursor:pointer;font-size:12px;">⛶</button>'
-        + '<button onclick="fermerPleinEcranVideo()" class="mfp-btn-fermer mfp-controles">✕ Fermer</button>';
+        + '<button onclick="fermerPleinEcranVideo()" class="mfp-btn-fermer mfp-controles" aria-label="Fermer">✕</button>';
       if (suffix === 'starter' && c.videoData) {
         htmlVideo += '<div class="mfp-scene">' + videoTag
           + '<div id="mfp-attente-' + cidVideo + '" style="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);color:var(--muted);font-size:11px;">Chargement du prompteur…</div>'
@@ -6220,7 +6219,7 @@ function _ajouterBarrePleinEcranChanson(uid) {
   const barre = document.createElement('div');
   barre.id = 'barre-chanson-plein';
   barre.className = 'chanson-plein-barre';
-  barre.innerHTML = '<button onclick="fermerChansonPleinEcran()" class="fullscreen-close">✕ Fermer</button>'
+  barre.innerHTML = '<button onclick="fermerChansonPleinEcran()" class="fullscreen-close" aria-label="Fermer">✕</button>'
     + '<div class="chanson-plein-titre">' + escHtml(c.titre || '') + '</div>';
   document.body.appendChild(barre);
   document.body.style.overflow = 'hidden';
@@ -6230,10 +6229,13 @@ function _retirerBarrePleinEcranChanson() {
   if (b) b.remove();
   document.body.style.overflow = '';
 }
-function fermerChansonPleinEcran() {
+function fermerChansonPleinEcran(depuisRetour) {
+  // Clic sur la croix : on passe par l'historique pour que le retour du téléphone reste cohérent (la page d'avant revient seule).
+  if (!depuisRetour && history.state && history.state.navType === 'chanson') { history.back(); return; }
   const body = _chansonOuverteUid ? document.getElementById('body-' + _chansonOuverteUid) : null;
-  if (body && body.classList.contains('plein') && body.previousElementSibling) toggleChanson(body.previousElementSibling);
+  if (body && body.classList.contains('open') && body.previousElementSibling) toggleChanson(body.previousElementSibling);
   else _retirerBarrePleinEcranChanson();
+  _chansonOuverteUid = null;
 }
 
 function toggleChanson(head) {
@@ -6492,11 +6494,10 @@ function verifierNotifs() {
 // ══ WIDGET PATTERN ÉLÈVE — réplique fonctionnelle EXACTE du widget de la fiche Chanson admin ══
 // Scheduler unifié (bip + flèches sur la même horloge audio) + timing exact tapé (patternTaps),
 // avec repli sur une répartition égale si un pattern plus ancien n'a pas ce timing sauvegardé.
-// Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
+// Flèche bas LONGUE ('L') : la même flèche ↓, plus longue vers le bas.
 function mfFlecheLongue() {
-  return '<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:0;">'
-    + '<span style="display:block;width:.07em;height:.8em;background:currentColor;border-radius:.04em;"></span>'
-    + '<span style="display:block;width:0;height:0;border-left:.14em solid transparent;border-right:.14em solid transparent;border-top:.2em solid currentColor;margin-top:-.01em;"></span></span>';
+  // Même glyphe ↓ que les autres flèches, étiré vers le BAS : le haut reste exactement au niveau des autres flèches (vérifié au pixel près).
+  return '<span style="display:inline-block;transform:translateY(-.155em) scaleY(1.4);transform-origin:50% 0;">↓</span>';
 }
 // Une seule horloge : les flèches sont placées SUR la grille des temps (celle du bip), jamais sur une horloge à part.
 // Renvoie, pour le temps n, les taps qui tombent dans [n, n+1[ (en temps musicaux) et leur position d (0 à <1) dans ce temps.
@@ -7334,7 +7335,8 @@ function chargerOutilsPage(voulu) {
     if (v && !choix) choix = b;
     if (v && voulu && id === voulu) choix = b;
   });
-  if (choix) showTool(choix.dataset.outil, choix);
+  // Affichage automatique du 1er outil : pas d'entrée d'historique en plus (la page Outils en a déjà une), sinon il faudrait appuyer deux fois sur retour.
+  if (choix) { const _av = _navApplying; _navApplying = true; try { showTool(choix.dataset.outil, choix); } finally { _navApplying = _av; } }
 }
 
 // ══ MON COMPTE ══
@@ -8173,7 +8175,7 @@ function ouvrirCalendrierCours() {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99990;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;';
   ov.innerHTML = '<div style="background:#141414;border:1px solid #C9922A;border-radius:8px;padding:16px;max-width:480px;width:100%;margin-top:20px;color:#F5F0E8;font-family:Georgia,serif;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:16px;color:#E8C96A;">📆 Calendrier de mes cours</div><button class="fullscreen-close" id="cal-cours-fer">✕ Fermer</button></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:16px;color:#E8C96A;">📆 Calendrier de mes cours</div><button class="fullscreen-close" id="cal-cours-fer" aria-label="Fermer">✕</button></div>'
     + html + '</div>';
   document.body.appendChild(ov);
   document.getElementById('cal-cours-fer').onclick = function() { ov.remove(); };

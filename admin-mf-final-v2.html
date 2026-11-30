@@ -13242,11 +13242,10 @@ function _patTapsDansTemps(taps, L, debut, n, rattrapage) {
   }
   return res;
 }
-// Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
+// Flèche bas LONGUE ('L') : la même flèche ↓, plus longue vers le bas.
 function mfFlecheLongue() {
-  return '<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:0;">'
-    + '<span style="display:block;width:.07em;height:.8em;background:currentColor;border-radius:.04em;"></span>'
-    + '<span style="display:block;width:0;height:0;border-left:.14em solid transparent;border-right:.14em solid transparent;border-top:.2em solid currentColor;margin-top:-.01em;"></span></span>';
+  // Même glyphe ↓ que les autres flèches, étiré vers le BAS : le haut reste exactement au niveau des autres flèches (vérifié au pixel près).
+  return '<span style="display:inline-block;transform:translateY(-.155em) scaleY(1.4);transform-origin:50% 0;">↓</span>';
 }
 let patBuilderState = { seq: '' };
 let patLoopState = {
