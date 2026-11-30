@@ -8742,29 +8742,13 @@ body{padding-top:34px;}
 
   // ── Métronome + flèches ──
   function clic(fort){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = fort ? 1000 : 650; g.gain.value = fort ? 0.4 : 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.05); } catch(e){} }
-  function stopMetro(){ if (timer) { clearInterval(timer); timer = null; } S.run = false; document.querySelectorAll('.sh-dot').forEach(function(d){ d.classList.remove('on','one'); }); var c = document.getElementById('sh-count'); if (c) c.textContent = ''; var b = document.getElementById('sh-go'); if (b) { b.textContent = '▶ Démarrer'; b.classList.remove('on'); } }
-  function startMetro(){
-    stopMetro(); S.run = true; tick = 0;
-    var ms = 60000 / S.bpm;
-    function un(){
-      var i = tick % S.mesure;
-      document.querySelectorAll('.sh-dot').forEach(function(d, k){ d.classList.remove('on','one'); if (k === i) d.classList.add(i === 0 ? 'one' : 'on'); });
-      var c = document.getElementById('sh-count'); if (c) c.innerHTML = (i + 1) + ' <span style="font-size:22px;color:var(--orL);">↓</span>';
-      clic(i === 0); tick++;
-    }
-    un(); timer = setInterval(un, ms);
-    var b = document.getElementById('sh-go'); if (b) { b.textContent = '■ Arrêter'; b.classList.add('on'); }
-  }
-  window.mfShBpm = function(d){ S.bpm = Math.min(200, Math.max(40, S.bpm + d)); var e = document.getElementById('sh-bpmv'); if (e) e.textContent = S.bpm; if (S.run) startMetro(); };
-  window.mfShMesure = function(n){ S.mesure = n; stopMetro(); render(); };
-  window.mfShGo = function(){ if (S.run) stopMetro(); else startMetro(); };
+  // Métronome = même carte que les Patterns de la bibliothèque : flèches ↓ qui s'agrandissent sur 1-2-3-4, pastilles, Bip/Voix, Écouter, BPM
+  function stopMetro(){ [2,3,4].forEach(function(n){ try { if (typeof _elevePatState !== 'undefined' && _elevePatState['sh' + n] && _elevePatState['sh' + n].on) _elevePatStop('sh' + n); } catch(e){} }); S.run = false; }
+  window.mfShMesure = function(n){ stopMetro(); S.mesure = n; render(); };
   function metroHtml(){
-    return '<div class="sh-metro petit"><div class="sh-dots">' + Array.apply(null, Array(S.mesure)).map(function(){ return '<div class="sh-dot"></div>'; }).join('') + '</div>'
-      + '<div class="sh-count" id="sh-count"></div>'
-      + '<div class="sh-bpm"><button class="sh-btn" onclick="mfShBpm(-5)" aria-label="Moins vite">−</button><b><span id="sh-bpmv">' + S.bpm + '</span></b><button class="sh-btn" onclick="mfShBpm(5)" aria-label="Plus vite">+</button></div>'
-      + '<div class="muted" style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">BPM</div>'
-      + '<div class="sh-row">' + [2,3,4].map(function(n){ return '<button class="sh-btn ' + (S.mesure === n ? 'on' : '') + '" onclick="mfShMesure(' + n + ')">' + n + '/4</button>'; }).join('') + '</div>'
-      + '<button class="sh-btn" id="sh-go" style="min-width:150px;" onclick="mfShGo()">▶ Démarrer</button></div>';
+    var n = S.mesure;
+    return '<div class="sh-row" style="margin-bottom:10px;">' + [2,3,4].map(function(m){ return '<button class="sh-btn ' + (n === m ? 'on' : '') + '" onclick="mfShMesure(' + m + ')">' + m + '/4</button>'; }).join('') + '</div>'
+      + genPatternCardEleve({ rythme:'Bas, bas, bas', pattern:new Array(n + 1).join('B'), mesure:n, bpm:S.bpm }, 'sh' + n, S.bpm, true);
   }
   function bloc(ico, t, d, act){ return '<div class="ap-bloc" onclick="' + act + '"><div class="ap-i">' + ico + '</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + d + '</div></div><div style="color:var(--muted);font-size:20px;">›</div></div>'; }
   function diag(nom){ try { var d = getAccordsEleveDict(); if (!d[nom]) return ''; return '<div class="sh-diag">' + genDiagEleve(nom) + '</div>'; } catch(e){ return ''; } }
