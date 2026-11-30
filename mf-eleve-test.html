@@ -8760,6 +8760,35 @@ body{padding-top:34px;}
       return '<button class="sh-acc" onclick="mfShOuv(\'' + k + '\')"><span class="n">' + esc(a[0]) + '</span><span style="flex:1;font-size:13px;color:var(--muted);">' + esc(a[1]) + '</span><span style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</span></button>' + (o ? diag(a[0]) : '');
     }).join('');
   }
+  // Diagrammes affichés directement (sans onglet à ouvrir)
+  var TON = { C:['C','F','G7','Am'], D:['D','G','A7','Bm'], E:['E','A','B7','C#m'], F:['F','A#','C7','Dm'], G:['G','C','D7','Em'], A:['A','D','E7'], B:['B','E','F#'] };
+  var D_PAS = ['C','Am','F','G7'], D_NEW = ['Em','Dm','E7','G','A','D'];
+  function accDirect(noms){
+    return '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-bottom:10px;">' + noms.map(function(n){
+      var d = diag(n); return d ? '<div style="text-align:center;"><div style="font-weight:700;color:var(--orL);">' + esc(n) + '</div>' + d + '</div>' : '';
+    }).join('') + '</div>';
+  }
+  function tonBtns(niv, cles){
+    var cur = S['ton_' + niv];
+    return '<div class="sh-row" style="flex-wrap:wrap;margin-bottom:10px;">' + cles.map(function(c){
+      return '<button class="sh-btn ' + (cur === c ? 'on' : '') + '" style="min-width:48px;" onclick="mfShTon(\'' + niv + '\',\'' + c + '\')">' + c + '</button>';
+    }).join('') + '</div>' + (cur && TON[cur] ? '<div class="sh-sec" style="margin-top:4px;">Tonalité de ' + cur + '</div>' + accDirect(TON[cur]) : '');
+  }
+  function accordsNiv(k){
+    var h = '';
+    if (k === 'debutant') {
+      h = '<div class="sh-sec">À savoir déjà (vus en Premiers pas)</div>' + accDirect(D_PAS)
+        + '<div class="sh-sec">Nouveau à ce niveau</div>' + accDirect(D_NEW) + NOTE_DIESES;
+    } else if (k === 'intermediaire') {
+      h = '<div class="sh-sec">À savoir déjà (appris au Débutant)</div>' + accDirect(D_PAS.concat(D_NEW))
+        + '<div class="sh-sec">Nouveau : les tonalités</div>' + tonBtns('intermediaire', ['C','D','E','F','G','A','B']) + NOTE_DIESES;
+    } else if (k === 'confirme') {
+      h = '<div class="sh-sec">À savoir déjà (appris à l’Intermédiaire)</div>' + tonBtns('confirme_acq', ['C','D','F','G','A'])
+        + '<div class="sh-sec">À travailler en plus</div>' + tonBtns('confirme', ['E','B']) + NOTE_DIESES;
+    }
+    return h;
+  }
+  window.mfShTon = function(niv, c){ S['ton_' + niv] = (S['ton_' + niv] === c) ? null : c; var y = window.scrollY; render(); window.scrollTo(0, y); };
   function liste(arr){ return '<ul class="sh-pts">' + arr.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
   function rythmes(N){
     return (N.ry || []).map(function(x, i){
@@ -8786,7 +8815,7 @@ body{padding-top:34px;}
     } else if (S.tab === 'pas') {
       var P = NIVD.pas;
       h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu\'on pose avant le Débutant</div>' + liste(P.crit)
-        + '<div class="sh-sec">Mes premiers accords, un par un</div>' + accords('pas')
+        + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
         + '<div class="sh-sec">Exercices</div>' + liste(P.ex) + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Exemples d’enchaînements, d’autres viendront.</p>'
         + '<div class="sh-note">' + esc(P.note) + '</div>';
@@ -8794,7 +8823,7 @@ body{padding-top:34px;}
       var k2 = S.tab.slice(4), N = NIVD[k2];
       h = '<div class="card-title">' + ICO[k2] + ' ' + N.nom + '</div>'
         + '<div class="sh-sec">Ce que tu travailles</div>' + liste(N.crit)
-        + ((ACC[k2] || []).length ? '<div class="sh-sec">Les accords, un par un</div>' + accords(k2) + NOTE_DIESES : '')
+        + accordsNiv(k2)
         + '<div class="sh-sec">Rythmes et chants</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Les chants déjà vus restent là : on les reprend souvent, et ils sont maîtrisés par cœur à la fin du Confirmé.</p>' + rythmes(N)
         + '<div class="sh-sec">Exercices</div>' + liste(N.ex)
         + '<div class="sh-note" style="margin-top:12px;">' + esc(N.note) + '</div>';
