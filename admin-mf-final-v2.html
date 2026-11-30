@@ -8455,9 +8455,9 @@ function genPatternCardHtml(p, ctxPrefix, boutonExtraHtml, bpmOverride) {
         + '</span>';
     }
     const isTransparent = (f === 'h' || f === 'b');
-    const isDown = (f === 'B' || f === 'b');
+    const isDown = (f === 'B' || f === 'b' || f === 'L');
     const color = isDown ? '#e74c3c' : '#27ae60';
-    const sym = isDown ? '↓' : '↑';
+    const sym = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacity = isTransparent ? '0.4' : '1';
     return '<span id="bp-sym-'+plUid+'-'+i+'" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:32px;padding:0;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
   }).join('');
@@ -9716,8 +9716,8 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const frappe = opts.basique ? [] : videoVisuelFrappe(c);
   const fl = frappe.map(f => {
     if (f === '-') return '<div class="mfp-fc"><span class="mfp-f mfp-s">·</span><span class="mfp-fl"></span></div>';
-    const bas = f === 'B' || f === 'b', pale = f === 'b' || f === 'h';
-    return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (bas ? '↓' : '↑') + '</span><span class="mfp-fl">' + (bas ? 'B' : 'H') + '</span></div>';
+    const bas = f === 'B' || f === 'b' || f === 'L', pale = f === 'b' || f === 'h';
+    return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl">' + (bas ? 'B' : 'H') + '</span></div>';
   }).join('');
   const accords = detecterAccordsHTML(htmlTr);
   const dict = getAccordsDict();
@@ -11613,10 +11613,10 @@ const APEPE_CORDES_N = ['G','C','E','A'];
 function apepeBuildFrappeHtml(cid, frappe) {
   const symboles = frappe.map((f, i) => {
     if (f === '-') return '<span class="mfp-frappe-symb" id="mfp-frappe-' + cid + '-' + i + '" style="color:var(--muted);opacity:.4;">·</span>';
-    const isDown = (f === 'B' || f === 'b');
+    const isDown = (f === 'B' || f === 'b' || f === 'L');
     const opacite = (f === 'h' || f === 'b') ? '.5' : '1';
     const couleur = isDown ? '#e74c3c' : '#27ae60';
-    const fleche = isDown ? '↓' : '↑';
+    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     return '<span class="mfp-frappe-symb" id="mfp-frappe-' + cid + '-' + i + '" style="color:' + couleur + ';opacity:' + opacite + ';">' + fleche + '</span>';
   }).join('');
   return '<div class="mfp-frappe-bar"><span class="mfp-frappe-tag">🥁 Frappe</span>' + symboles + '</div>';
@@ -13242,6 +13242,12 @@ function _patTapsDansTemps(taps, L, debut, n, rattrapage) {
   }
   return res;
 }
+// Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
+function mfFlecheLongue() {
+  return '<span style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:0;">'
+    + '<span style="display:block;width:.07em;height:.8em;background:currentColor;border-radius:.04em;"></span>'
+    + '<span style="display:block;width:0;height:0;border-left:.14em solid transparent;border-right:.14em solid transparent;border-top:.2em solid currentColor;margin-top:-.01em;"></span></span>';
+}
 let patBuilderState = { seq: '' };
 let patLoopState = {
   armed: false, running: false, recording: false, playing: false, ctx: null,
@@ -13268,9 +13274,9 @@ function patBuilderRender() {
           + '</span>';
       }
       const isTransparent = (c === 'h' || c === 'b');
-      const isDown = (c === 'B' || c === 'b');
+      const isDown = (c === 'B' || c === 'b' || c === 'L');
       const color = isDown ? '#e74c3c' : '#27ae60';
-      const sym = isDown ? '↓' : '↑';
+      const sym = (c === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
       const opacity = isTransparent ? '0.4' : '1';
       return '<span id="pat-sym-'+i+'" onclick="patCycle('+i+')" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:36px;padding:0;margin:0 2px;cursor:pointer;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
     }).join('');
@@ -13288,7 +13294,7 @@ function patRetirerTiret() {
 }
 function patCycle(i) {
   const chars = patBuilderState.seq.split('');
-  const order = ['-', 'H', 'B', 'h', 'b'];
+  const order = ['-', 'H', 'B', 'L', 'h', 'b'];
   const idx = order.indexOf(chars[i]);
   chars[i] = order[(idx + 1) % order.length];
   patBuilderState.seq = chars.join('');
@@ -13303,7 +13309,7 @@ function patBuilderClear() {
   patBuilderRender();
 }
 function patBuilderSync(val) {
-  patBuilderState.seq = (val || '').replace(/[^BHbh-]/g, '');
+  patBuilderState.seq = (val || '').replace(/[^BHLbh-]/g, '');
   patBuilderRender();
 }
 function patPulseAnim(i) {

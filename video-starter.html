@@ -855,13 +855,16 @@ function pulseFrappe(masterUid) {
   }
 }
 
+// Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
+function mfFlecheLongue() { return '↓'; } // la flèche longue n'est visible que dans l'espace élève test et l'admin : ici elle s'affiche comme un ↓ normal
+
 function buildFrappeHula(masterUid) {
   const symboles = FRAPPE_HULA.map((f, i) => {
     if (f === '-') return '<span class="frappe-symbole" id="frappe-' + masterUid + '-' + i + '" style="color:var(--muted);opacity:.4;">·</span>';
     const estFantome = (f === 'h' || f === 'b');
-    const isDown = (f === 'B' || f === 'b');
+    const isDown = (f === 'B' || f === 'b' || f === 'L');
     const couleur = isDown ? 'var(--rouge)' : '#27ae60';
-    const fleche = isDown ? '↓' : '↑';
+    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacite = estFantome ? 'opacity:.4;' : ''; // fantôme = translucide et visible, garde son emplacement/espacement
     return '<span class="frappe-symbole" id="frappe-' + masterUid + '-' + i + '" style="color:' + couleur + ';' + opacite + '">' + fleche + '</span>';
   }).join('');
@@ -2132,7 +2135,7 @@ function _dessinerFrappeCanvas(ctx, cw, y, masterUid, pas) {
       x += pas; return;
     }
     const estFantome = (o.f === 'h' || o.f === 'b');
-    const isDown = (o.f === 'B' || o.f === 'b');
+    const isDown = (o.f === 'B' || o.f === 'b' || o.f === 'L');
     const couleur = isDown ? '#e74c3c' : '#27ae60';
     const actif = (o.i === idxActifFrappe);
     ctx.font = (actif ? "900 52px" : "900 38px") + " 'Courier New', monospace";
