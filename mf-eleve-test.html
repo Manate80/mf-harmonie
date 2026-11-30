@@ -8769,7 +8769,7 @@ body{padding-top:34px;}
     }).join('');
   }
   function onglets(){
-    var T = [['accueil','Accueil'],['pas','Premiers pas'],['niv:debutant','Débutant'],['niv:intermediaire','Intermédiaire'],['niv:confirme','Confirmé'],['biblio','Bibliothèque'],['suivi','Suivi']];
+    var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
   function render(){
@@ -8779,7 +8779,8 @@ body{padding-top:34px;}
         + '<p style="font-size:14px;margin-bottom:10px;">Ici on apprend à la tahitienne, à l\'oreille. Le but : t\'asseoir dans une bringue, sans cahier, et prendre du plaisir.</p>'
         + '<div class="sh-tags"><span class="sh-tag">Plaisir</span><span class="sh-tag">Oreille</span><span class="sh-tag">Bringue</span><span class="sh-tag">Chants de chez nous</span></div>'
         + '<div class="sh-sec">⏱ Métronome et flèches</div>' + metroHtml()
-        + '<div class="sh-sec">🛠 Tous les outils</div>' + outilsBlocs()
+        + '<div class="sh-sec">📚 Mes niveaux</div>' + niveauxBlocs()
+        + '<div class="sh-sec">🛠 Autres outils</div>' + autresOutilsBlocs()
         + '<div class="sh-sec">⭐ Espace bonus</div>'
         + '<p style="font-size:14px;margin-bottom:8px;">Les accords et notions que je ne maîtrise pas assez pour te les expliquer vivent ici, avec de bonnes infos.</p>'
         + '<p style="font-size:12px;color:var(--muted);">Avec l\'abonnement coaching, tu peux avoir un retour personnalisé d\'un professeur du groupe, quand l\'un d\'eux peut t\'accompagner sur le sujet.</p>'
@@ -8803,6 +8804,16 @@ body{padding-top:34px;}
     pg.innerHTML = onglets() + '<div class="card card-or">' + h + '</div>';
   }
   window.mfShOutil = function(id){ stopMetro(); showPage('outils'); setTimeout(function(){ try { showTool(id, document.querySelector('#tool-tabs-all .tool-tab[data-outil="' + id + '"]')); } catch(e){} }, 50); };
+  function niveauxBlocs(){
+    return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité', 'mfShTab(\'pas\')')
+      + bloc('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'mfShNiv(\'debutant\')')
+      + bloc('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'mfShNiv(\'intermediaire\')')
+      + bloc('🌴', 'Confirmé', 'Kaïna, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
+  }
+  function autresOutilsBlocs(){
+    return bloc('🥁', 'Tous les patterns', 'Les frappes de chaque rythme', 'mfShOutil(\'frappes\')')
+      + bloc('📖', 'Lexique', 'Les mots utiles', 'mfShOutil(\'lexique-global\')');
+  }
   function outilsBlocs(){
     return bloc('🎸', 'Accordeur', 'Accorder son ukulélé, réglages', 'mfShOutil(\'accordeur\')')
       + bloc('🎼', 'Tous les diagrammes', 'Le placement des doigts de tous les accords', 'mfShOutil(\'dictionnaire\')')
@@ -8810,7 +8821,7 @@ body{padding-top:34px;}
       + bloc('🎵', 'Métronome complet', 'Le métronome de l\u2019espace élève', 'mfShOutil(\'metronome\')')
       + bloc('📖', 'Lexique', 'Les mots utiles', 'mfShOutil(\'lexique-global\')');
   }
-  window.mfShTab = function(t){ stopMetro(); if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); };
+  window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); };
   window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); };
   window.mfShOuv = function(k){ S.ouv[k] = !S.ouv[k]; var y = window.scrollY; render(); window.scrollTo(0, y); };
   window.mfShChants = function(){ stopMetro(); window._shAncien = true; try { origOuvrir('starter'); } finally { window._shAncien = false; } };
