@@ -1900,6 +1900,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
     <div class="oc-note" style="margin-top:-2px">Calculé automatiquement, mais modifiable si besoin — la correction reste tant que vous ne changez pas le client/mois/année.</div>
     <div class="oc-note" id="oc-fact-num-explain" style="margin-top:-6px;margin-bottom:10px"></div>
 
+    <button class="oc-btn" style="margin-bottom:8px;background:linear-gradient(135deg,#00bcd4,#0097a7)" onclick="ocApercuFacturePDF()">👁 Aperçu (sans télécharger ni enregistrer)</button>
     <button class="oc-btn oc-btn-or" onclick="ocGenererFacturePDF()">📄 Générer, enregistrer & télécharger le PDF</button>
     <button class="oc-btn" style="margin-top:6px;background:linear-gradient(135deg,#4285F4,#34A853)" onclick="ocPartagerFacture()">📤 Partager vers Drive / autre app (après génération)</button>
     <div class="oc-note" style="margin-top:6px">☁️ Enregistrement automatique dans <b>Firebase</b> et <b>Archives / Impôts</b>, classé par <b>année</b> puis par <b>mois</b> (utile pour vos déclarations CPS/impôts). Pour <b>Google Drive</b> : une vraie synchronisation automatique nécessite de connecter un compte Google (OAuth) — non configuré ici. Le bouton "Partager" ouvre le sélecteur natif de votre téléphone où vous pouvez choisir Drive et y ranger vous-même le fichier.</div>
@@ -4836,7 +4837,8 @@ function OC_GROUPE_VERS_REVENU_INVERSE(revenuId){
   return Object.values(OC_GROUPE_VERS_REVENU).includes(revenuId);
 }
 
-window.ocGenererFacturePDF = async function(){
+window.ocGenererFacturePDF = async function(opts){
+  const apercu = !!(opts && opts.apercu === true);
   ocImporterDepuisProf();
   const ent = ocGetEntreprise(); const rib = ocGetRib();
   const client = ocClientCourant();
@@ -4892,6 +4894,7 @@ window.ocGenererFacturePDF = async function(){
 
   const ctx = { ent, rib, client, mois:aff.mois, annee:aff.annee, numero, lignes, sousTotal, remisePct, remiseDetail, montantTotal, observation, afficherRib:true, afficherTampon };
   const doc = ocConstruirePDF(ctx);
+  if(apercu){ ocAfficherApercuFacture(doc, numero, montantTotal); return; }
   const nomFichier = ocNomFichierFacture(numero, aff.annee, false, client.nom);
   doc.save(nomFichier);
   OC_LAST_INVOICE.blob = doc.output('blob'); OC_LAST_INVOICE.nom = nomFichier;
@@ -4937,6 +4940,18 @@ window.ocGenererFacturePDF = async function(){
   ocRafraichirCompta();
   await ocValiderMois(null, true);
 };
+// Aperçu : affiche le PDF à l'écran (fenêtre interne) — rien n'est téléchargé, enregistré, ni compté dans l'historique ou la compta
+window.ocApercuFacturePDF = function(){ return window.ocGenererFacturePDF({apercu:true}); };
+function ocAfficherApercuFacture(doc, numero, montantTotal){
+  const ancien = document.getElementById('oc-apercu-facture'); if(ancien){ if(ancien.dataset.url) URL.revokeObjectURL(ancien.dataset.url); ancien.remove(); }
+  const url = URL.createObjectURL(doc.output('blob'));
+  const w = document.createElement('div');
+  w.id = 'oc-apercu-facture'; w.dataset.url = url;
+  w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:8px;gap:8px';
+  w.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px"><span>👁 Aperçu — ' + numero + ' · ' + ocFmt(montantTotal) + ' XPF <small style="opacity:.7">(rien n\u2019est enregistré)</small></span><button class="oc-btn oc-btn-sm" style="width:auto" id="oc-apercu-fermer">✕ Fermer</button></div><iframe src="' + url + '" style="flex:1;width:100%;border:0;background:#fff;border-radius:6px"></iframe>';
+  document.body.appendChild(w);
+  document.getElementById('oc-apercu-fermer').onclick = function(){ URL.revokeObjectURL(url); w.remove(); };
+}
 // L'historique complet des factures est conservé toute l'année ET les années suivantes (déclarations d'impôts) —
 // il ne s'auto-purge plus. Cette vue "récente" ne montre que les 20 dernières générées ; l'onglet Archives montre tout.
 function ocRenderHistoFactures(){
