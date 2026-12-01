@@ -4947,10 +4947,13 @@ function ocAfficherApercuFacture(doc, numero, montantTotal){
   const url = URL.createObjectURL(doc.output('blob'));
   const w = document.createElement('div');
   w.id = 'oc-apercu-facture'; w.dataset.url = url;
-  w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:8px;gap:8px';
-  w.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px"><span>👁 Aperçu — ' + numero + ' · ' + ocFmt(montantTotal) + ' XPF <small style="opacity:.7">(rien n\u2019est enregistré)</small></span><button class="oc-btn oc-btn-sm" style="width:auto" id="oc-apercu-fermer">✕ Fermer</button></div><iframe src="' + url + '" style="flex:1;width:100%;border:0;background:#fff;border-radius:6px"></iframe>';
+  w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:8px;gap:8px';
+  w.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px"><span>👁 Aperçu — ' + numero + ' · ' + ocFmt(montantTotal) + ' XPF <small style="opacity:.7">(rien n\u2019est enregistré)</small></span><button id="oc-apercu-fermer" style="flex:0 0 auto;margin-left:12px;padding:10px 18px;background:#c0392b;color:#fff;font-size:15px;font-weight:700;border:2px solid #fff;border-radius:6px;cursor:pointer">✕ Fermer</button></div><iframe src="' + url + '" style="flex:1;width:100%;border:0;background:#fff;border-radius:6px"></iframe>';
   document.body.appendChild(w);
-  document.getElementById('oc-apercu-fermer').onclick = function(){ URL.revokeObjectURL(url); w.remove(); };
+  const fermer = function(){ URL.revokeObjectURL(url); w.remove(); document.removeEventListener('keydown', surEchap); };
+  const surEchap = function(e){ if(e.key==='Escape') fermer(); };
+  document.addEventListener('keydown', surEchap);
+  document.getElementById('oc-apercu-fermer').onclick = fermer;
 }
 // L'historique complet des factures est conservé toute l'année ET les années suivantes (déclarations d'impôts) —
 // il ne s'auto-purge plus. Cette vue "récente" ne montre que les 20 dernières générées ; l'onglet Archives montre tout.
