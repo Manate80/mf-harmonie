@@ -8948,10 +8948,50 @@ body{padding-top:34px;}
     var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
+  // ── Exercices de Premiers pas : on touche un exercice, ses diagrammes et sa consigne s'ouvrent (le métronome est juste en dessous) ──
+  var EXOS = [
+    { t:'C ↔ G7', ch:['C','G7'], c:'2 mesures (8 temps) chacun, en boucle' },
+    { t:'C ↔ F', ch:['C','F'], c:'2 mesures (8 temps) chacun, en boucle' },
+    { t:'F ↔ G7', ch:['F','G7'], c:'2 mesures (8 temps) chacun, en boucle' },
+    { t:'C, F, G7 en boucle', ch:['C','F','G7'], c:'2 mesures (8 temps) chacun, puis retour à C' }
+  ];
+  window.mfShExo = function(i){ stopMetro(); S.exo = (S.exo === i) ? null : i; var y = window.scrollY; render(); window.scrollTo(0, y); };
+  function exosHtml(){
+    return EXOS.map(function(x, i){
+      var o = S.exo === i;
+      return '<div class="ap-bloc" onclick="mfShExo(' + i + ')"><div class="ap-i">🎯</div><div style="flex:1;"><div class="ap-t">' + esc(x.t) + '</div><div class="ap-d">' + esc(x.c) + '</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
+        + (o ? '<div style="margin:0 0 12px;">' + accDirect(x.ch)
+            + '<p style="font-size:13px;line-height:1.6;margin:0 0 6px;">Joue <b>' + esc(x.ch.join(' puis ')) + '</b>, ' + esc(x.c) + '.</p>'
+            + '<p style="font-size:12px;color:var(--muted);line-height:1.6;">Une flèche vers le bas sur chaque temps (1-2-3-4) avec le métronome ci-dessous. Tu changes d’accord sur le temps 1 de la mesure suivante, jamais au milieu.</p></div>' : '');
+    }).join('');
+  }
+  // ── Niveau de l'élève (fiche dans l'admin) et retour là où il en était ──
+  var NOMS_NIV = { pas:'Premiers pas', debutant:'Débutant', intermediaire:'Intermédiaire', confirme:'Confirmé' };
+  function nivEleve(){
+    try {
+      var n = norm(eleveActif && eleveActif.niveau);
+      if (n === 'premiers pas') return 'pas';
+      if (n === 'debutant') return 'debutant';
+      if (n === 'intermediaire') return 'intermediaire';
+      if (n === 'confirme' || n === 'avance') return 'confirme';
+    } catch(e){}
+    return null;
+  }
+  function norm(t){ return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function carteNiveau(){
+    var k = nivEleve(); if (!k) return '';
+    return '<div class="sh-note" style="margin:0 0 14px;display:flex;align-items:center;gap:10px;"><div style="flex:1;">Ton niveau : <b>' + NOMS_NIV[k] + '</b></div><button class="sh-btn on" onclick="mfShContinuer()">Continuer là où j’en étais ›</button></div>';
+  }
+  function retenir(t){ try { localStorage.setItem('mf_test_derniere', t); } catch(e){} }
+  window.mfShContinuer = function(){
+    var d = null; try { d = localStorage.getItem('mf_test_derniere'); } catch(e){}
+    if (!d || d === 'accueil') { var k = nivEleve(); d = (k === 'pas' || !k) ? 'pas' : 'niv:' + k; }
+    if (d.indexOf('niv:') === 0) mfShNiv(d.slice(4)); else mfShTab(d);
+  };
   function render(){
     var h = '';
     if (S.tab === 'accueil') {
-      h = '<div class="card-title">🎸 Starter Ukulélé</div>'
+      h = '<div class="card-title">🎸 Starter Ukulélé</div>' + carteNiveau()
         + '<div class="sh-sec">📚 Mes niveaux</div>' + niveauxBlocs()
         + '<p style="font-size:14px;margin:18px 0 10px;">Ici on apprend à la tahitienne, à l\'oreille. Le but : t\'asseoir dans une bringue, sans cahier, et prendre du plaisir.</p>'
         + '<div class="sh-tags"><span class="sh-tag">Plaisir</span><span class="sh-tag">Oreille</span><span class="sh-tag">Bringue</span><span class="sh-tag">Chants de chez nous</span></div>'
@@ -8963,8 +9003,8 @@ body{padding-top:34px;}
       var P = NIVD.pas;
       h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu\'on pose avant le Débutant</div>' + liste(P.crit)
         + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
+        + '<div class="sh-sec">Exercices</div>' + exosHtml() + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Exemples d’enchaînements, d’autres viendront.</p>'
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
-        + '<div class="sh-sec">Exercices</div>' + liste(P.ex) + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Exemples d’enchaînements, d’autres viendront.</p>'
         + '<div class="sh-note">' + esc(P.note) + '</div>';
     } else if (/^niv:/.test(S.tab)) {
       var k2 = S.tab.slice(4), N = NIVD[k2];
@@ -8991,8 +9031,8 @@ body{padding-top:34px;}
       + bloc('🎵', 'Métronome complet', 'Le métronome de l\u2019espace élève', 'mfShOutil(\'metronome\')')
       + bloc('📖', 'Lexique', 'Les mots utiles', 'mfShOutil(\'lexique-global\')');
   }
-  window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); _navPush('starter', t); };
-  window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); _navPush('starter', 'niv:' + k); };
+  window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); retenir(t); _navPush('starter', t); };
+  window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); retenir('niv:' + k); _navPush('starter', 'niv:' + k); };
   // Restaure une page Starter (geste retour du téléphone) sans rien repousser dans l'historique
   window.mfShRestore = function(t){ stopMetro(); S.tab = t || 'accueil'; render(); window.scrollTo(0, 0); };
   window.mfShOuv = function(k){ S.ouv[k] = !S.ouv[k]; var y = window.scrollY; render(); window.scrollTo(0, y); };

@@ -505,7 +505,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
           </div>
           <div class="fg"><label>Adresse / Commune *</label><input id="f-adresse" placeholder="Paeā, Pirae…" required></div>
           <div class="row2">
-            <div class="fg"><label>Niveau *</label><select id="f-niveau" required><option value="">— Choisir —</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></div>
+            <div class="fg"><label>Niveau *</label><select id="f-niveau" required><option value="">— Choisir —</option><option>Premiers pas</option><option>Débutant</option><option>Intermédiaire</option><option>Confirmé</option></select></div>
             <div class="fg"><label>Date de début *</label><input id="f-date" type="date" required></div>
           </div>
           <div class="row2">
@@ -6068,7 +6068,7 @@ Date : ________________________</div>
         </div>
         <div class="fg"><label>Adresse</label><input id="e-adr"></div>
       </div>
-      <div class="row2"><div class="fg"><label>Niveau</label><select id="e-niv"><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></div><div class="fg"><label>Date début</label><input id="e-date" type="date"></div></div>
+      <div class="row2"><div class="fg"><label>Niveau</label><select id="e-niv"><option>Premiers pas</option><option>Débutant</option><option>Intermédiaire</option><option>Confirmé</option></select></div><div class="fg"><label>Date début</label><input id="e-date" type="date"></div></div>
       <div class="fg"><label>Statut</label><select id="e-statut"><option value="Actif">Actif</option><option value="En attente de confirmation">En attente</option></select></div>
       <div class="fg"><label>Progression — <span id="prog-txt">0%</span> <span style="font-size:10px;color:var(--muted);text-transform:none;letter-spacing:0;">(calculée dans l'onglet 📈 Parcours)</span></label>
         <input id="e-prog" type="hidden" value="0">
@@ -7050,7 +7050,7 @@ function renderEleves(){
   // Recherche — filtre uniquement l'affichage des actifs, le compteur ci-dessus reste le vrai total
   const q=(document.getElementById('el-search')?.value||'').trim().toLowerCase();
   if(q)actifs=actifs.filter(e=>(e.nom||'').toLowerCase().includes(q)||(e.identifiant||'').toLowerCase().includes(q)||(e.adresse||'').toLowerCase().includes(q));
-  const niv={Débutant:'b-vert',Intermédiaire:'b-or',Avancé:'b-rouge'};
+  const niv={'Premiers pas':'b-vert',Débutant:'b-vert',Intermédiaire:'b-or',Confirmé:'b-rouge',Avancé:'b-rouge'};
   const makeList=(arr,isAtt)=>arr.length?arr.map(el=>'<div class="el-card"><div class="el-head" onclick="openEleve('+el.id+')"><div class="avatar'+(isAtt?' orange':'')+'">'+ini(el.nom)+'</div><div class="el-info"><div class="el-nom">'+(el.numEleve?'<span style="color:var(--muted);font-size:12px;font-weight:600;margin-right:6px;">'+el.numEleve+'</span>':'')+el.nom+(el.groupe?'<span style="color:var(--muted);font-size:11px;font-weight:400;margin-left:6px;">· '+el.groupe+'</span>':'')+'</div><div class="el-meta"><span class="badge '+(niv[el.niveau]||'b-or')+'">'+el.niveau+'</span> '+fmt(el.paiement||0)+' XPF'+(isAtt?' <span class="badge b-orange">⏳</span>':'')+'</div><div class="el-meta">🔑 '+el.identifiant+' · 🔢 code <b style="color:var(--orL);">'+(el.code||el.mdp||'—')+'</b> · 📍 '+(el.adresse||'—')+'</div><div class="prog-bar"><div class="prog-fill" style="width:'+(el.progression||0)+'%"></div></div></div><div style="color:var(--or);font-size:20px;">›</div></div></div>').join(''):'<p style="color:var(--muted);text-align:center;padding:20px;font-style:italic;">Aucun élève.</p>';
   const la=document.getElementById('list-actifs');if(la)la.innerHTML=makeList(actifs,false);
   const latt=document.getElementById('list-attente');if(latt)latt.innerHTML=makeList(attente,true);
@@ -7068,7 +7068,7 @@ function openEleve(id){
   // Tarif verrouillé — champ visible et éditable pour correction manuelle
   const tp=document.getElementById('e-tarif-promo');
   if(tp)tp.value=el.tarifPromo||el.paiement||'';
-  document.getElementById('e-niv').value=el.niveau||'Débutant';
+  document.getElementById('e-niv').value=(el.niveau==='Avancé'?'Confirmé':el.niveau)||'Débutant';
   document.getElementById('e-date').value=el.dateDebut||'';
   document.getElementById('e-statut').value=el.statut||'Actif';
   document.getElementById('e-jour').value=el.jourCours||'';
