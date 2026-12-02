@@ -8807,7 +8807,8 @@ body{padding-top:34px;}
   // ── Métronome + flèches ──
   function clic(fort){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = fort ? 1000 : 650; g.gain.value = fort ? 0.4 : 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.05); } catch(e){} }
   // Métronome = même carte que les Patterns de la bibliothèque : flèches ↓ qui s'agrandissent sur 1-2-3-4, pastilles, Bip/Voix, Écouter, BPM
-  function stopMetro(){ [2,3,4].forEach(function(n){ try { if (typeof _elevePatState !== 'undefined' && _elevePatState['sh' + n] && _elevePatState['sh' + n].on) _elevePatStop('sh' + n); } catch(e){} }); S.run = false; }
+  function stopMetroCard(){ [2,3,4].forEach(function(n){ try { if (typeof _elevePatState !== 'undefined' && _elevePatState['sh' + n] && _elevePatState['sh' + n].on) _elevePatStop('sh' + n); } catch(e){} }); S.run = false; }
+  function stopMetro(){ stopMetroCard(); try { if (typeof plStop === 'function' && typeof PL !== 'undefined' && PL.on) plStop(); } catch(e){} }
   window.mfShMesure = function(n){ stopMetro(); S.mesure = n; render(); };
   function metroHtml(){
     var n = S.mesure;
@@ -8836,12 +8837,7 @@ body{padding-top:34px;}
   // Toucher un diagramme : on entend l'accord (4 cordes en arpège rapide) et il s'agrandit, comme dans la bibliothèque d'accords
   window.mfShDiagClic = function(nom, ev){
     try {
-      var acc = getAccordsEleveDict()[nom];
-      if (acc) {
-        var fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, 440.00];
-        acc.pts.forEach(function(p){ fr[p[1]] = p[0]; });
-        fr.forEach(function(f, i){ setTimeout(function(){ try { jouerFreq(base[i] * Math.pow(2, f / 12)); } catch(e){} }, i * 70); });
-      }
+      strum(nom, 70);
     } catch(e){}
     try { afficherAccordPopup(nom, ev); } catch(e){}
   };
@@ -8948,21 +8944,104 @@ body{padding-top:34px;}
     var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
-  // ── Exercices de Premiers pas : on touche un exercice, ses diagrammes et sa consigne s'ouvrent (le métronome est juste en dessous) ──
-  var EXOS = [
-    { t:'C ↔ G7', ch:['C','G7'], c:'2 mesures (8 temps) chacun, en boucle' },
-    { t:'C ↔ F', ch:['C','F'], c:'2 mesures (8 temps) chacun, en boucle' },
-    { t:'F ↔ G7', ch:['F','G7'], c:'2 mesures (8 temps) chacun, en boucle' },
-    { t:'C, F, G7 en boucle', ch:['C','F','G7'], c:'2 mesures (8 temps) chacun, puis retour à C' }
+  // ── Exercices de Premiers pas : 3 étapes (2, 3 puis 4 accords). On touche un exercice : lecteur animé
+  //    (métronome, flèches ↓ sur 1-2-3-4, ukulélé virtuel qui change d'accord tous les 2 temps / 1 mesure / 2 mesures) ──
+  var ETAPES = [
+    { t:'Étape 1 · Deux accords', ex:[['C ↔ G7',['C','G7']],['C ↔ F',['C','F']],['F ↔ G7',['F','G7']],['C ↔ Am',['C','Am']]] },
+    { t:'Étape 2 · Trois accords', ex:[['C, F, G7',['C','F','G7']],['C, Am, G7',['C','Am','G7']],['Am, F, G7',['Am','F','G7']]] },
+    { t:'Étape 3 · Quatre accords', ex:[['C, Am, F, G7',['C','Am','F','G7']]] }
   ];
-  window.mfShExo = function(i){ stopMetro(); S.exo = (S.exo === i) ? null : i; var y = window.scrollY; render(); window.scrollTo(0, y); };
+  var EXOS = []; ETAPES.forEach(function(e){ e.ex.forEach(function(x){ EXOS.push({ t:x[0], ch:x[1] }); }); });
+  var PL = { on:false, k:0, t0:0, timer:null, cle:'' };
+  function plRate(){ return S.plRate || 8; }
+  function plBpm(){ return S.plBpm || 60; }
+  function noteCourte(freq, dur){
+    try { var ctx = getAudioCtx(), o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.22, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur); } catch(e){}
+  }
+  // Coup vers le bas : les 4 cordes de l'accord, de sol à la, en arpège très rapide
+  function strum(nom, ecart, dur){
+    try {
+      var acc = getAccordsEleveDict()[nom]; if (!acc) return;
+      var fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, 440.00];
+      acc.pts.forEach(function(p){ fr[p[1]] = p[0]; });
+      fr.forEach(function(f, i){ setTimeout(function(){ if (dur) noteCourte(base[i] * Math.pow(2, f / 12), dur); else { try { jouerFreq(base[i] * Math.pow(2, f / 12)); } catch(e){} } }, i * ecart); });
+    } catch(e){}
+  }
+  function plStageHtml(x, idx, prep){
+    var cur = x.ch[idx], nxt = x.ch[(idx + 1) % x.ch.length];
+    return '<div style="display:flex;align-items:flex-start;justify-content:center;gap:18px;margin:12px 0;">'
+      + '<div style="text-align:center;"><div style="font-size:12px;color:var(--muted);">Maintenant</div><div style="font-weight:700;color:var(--orL);font-size:24px;margin:2px 0 6px;">' + esc(cur) + '</div>' + genDiagEleve(cur, true) + '</div>'
+      + '<div style="text-align:center;padding:4px 8px;border-radius:8px;opacity:' + (prep ? 1 : 0.65) + ';' + (prep ? 'outline:2px solid var(--or);' : '') + '"><div style="font-size:12px;color:' + (prep ? 'var(--orL)' : 'var(--muted)') + ';font-weight:' + (prep ? 700 : 400) + ';">' + (prep ? 'Prépare-toi' : 'Ensuite') + '</div><div style="font-weight:700;font-size:16px;margin:2px 0 6px;">' + esc(nxt) + '</div><div style="zoom:.7;">' + genDiagEleve(nxt) + '</div></div></div>';
+  }
+  function plArrows(j){
+    for (var i = 0; i < 4; i++) { var a = document.getElementById('pl-a' + i); if (!a) continue; var on = (i === j); a.style.color = on ? 'var(--or)' : 'var(--muted)'; a.style.transform = on ? 'scale(1.35)' : 'scale(1)'; a.style.opacity = on ? 1 : 0.45; }
+  }
+  function plInfo(t){ var e = document.getElementById('pl-info'); if (e) e.textContent = t; }
+  function plBtn(on){ var b = document.getElementById('pl-btn'); if (b) { b.textContent = on ? '■ Arrêter' : '▶ Lancer'; } }
+  function plStop(){
+    PL.on = false; if (PL.timer) { clearTimeout(PL.timer); PL.timer = null; }
+    plBtn(false); plArrows(-1);
+    var x = EXOS[S.exo], st = document.getElementById('pl-stage');
+    if (x && st) { st.innerHTML = plStageHtml(x, 0, false); PL.cle = ''; }
+    plInfo('Appuie sur Lancer.');
+  }
+  function plBeat(k){
+    var x = EXOS[S.exo]; if (!x) return;
+    var ch = x.ch, rate = plRate(), st = document.getElementById('pl-stage');
+    if (k < 0) {
+      clic(k === -4); plArrows(k + 4); plInfo('Prépare-toi… ' + (k + 5));
+      if (st && PL.cle !== 'ci') { st.innerHTML = plStageHtml(x, 0, false); PL.cle = 'ci'; }
+      return;
+    }
+    var bim = k % 4, idx = Math.floor(k / rate) % ch.length, prep = ((k + 1) % rate === 0);
+    clic(bim === 0);
+    if (S.plSon !== false) strum(ch[idx], 25, 0.9);
+    var cle = idx + '|' + prep;
+    if (st && cle !== PL.cle) { st.innerHTML = plStageHtml(x, idx, prep); PL.cle = cle; }
+    plArrows(bim);
+    plInfo(ch[idx] + ' · temps ' + (bim + 1) + (rate >= 4 ? ' · mesure ' + (Math.floor((k % rate) / 4) + 1) + '/' + (rate / 4) : ''));
+  }
+  function plTick(){
+    if (!PL.on) return;
+    if (!document.getElementById('pl-stage')) { PL.on = false; return; }
+    var ms = 60000 / plBpm();
+    plBeat(PL.k); PL.k++;
+    PL.timer = setTimeout(plTick, Math.max(0, PL.t0 + (PL.k + 4) * ms - performance.now()));
+  }
+  window.mfShPlay = function(){
+    if (PL.on) { plStop(); return; }
+    if (!EXOS[S.exo]) return;
+    stopMetroCard();
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){}
+    try { var c = getAudioCtx(); if (c && c.state === 'suspended') c.resume(); } catch(e){}
+    PL.on = true; PL.k = -4; PL.cle = ''; PL.t0 = performance.now(); plBtn(true); plTick();
+  };
+  function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); }
+  window.mfShExo = function(i){ stopMetro(); S.exo = (S.exo === i) ? null : i; rafraichir(); };
+  window.mfShRate = function(n){ stopMetro(); S.plRate = n; rafraichir(); };
+  window.mfShBpm = function(d){ stopMetro(); S.plBpm = Math.max(40, Math.min(120, plBpm() + d)); rafraichir(); };
+  window.mfShSon = function(){ stopMetro(); S.plSon = (S.plSon === false); rafraichir(); };
+  function plPanel(x){
+    var r = plRate();
+    return '<div style="margin:0 0 14px;padding:12px;border:1px solid rgba(201,146,42,.3);border-radius:10px;background:rgba(255,255,255,.03);">'
+      + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord tous les :</div>'
+      + '<div class="sh-row" style="margin-bottom:8px;">' + [[2, '2 temps'], [4, '1 mesure'], [8, '2 mesures']].map(function(o){ return '<button class="sh-btn ' + (r === o[0] ? 'on' : '') + '" onclick="mfShRate(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
+      + '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShBpm(-5)">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + plBpm() + ' BPM</div><button class="sh-btn" onclick="mfShBpm(5)">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
+      + '<div id="pl-stage">' + plStageHtml(x, 0, false) + '</div>'
+      + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + [0, 1, 2, 3].map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (i + 1) + '</div></div>'; }).join('') + '</div>'
+      + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
+      + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button></div>';
+  }
   function exosHtml(){
-    return EXOS.map(function(x, i){
-      var o = S.exo === i;
-      return '<div class="ap-bloc" onclick="mfShExo(' + i + ')"><div class="ap-i">🎯</div><div style="flex:1;"><div class="ap-t">' + esc(x.t) + '</div><div class="ap-d">' + esc(x.c) + '</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
-        + (o ? '<div style="margin:0 0 12px;">' + accDirect(x.ch)
-            + '<p style="font-size:13px;line-height:1.6;margin:0 0 6px;">Joue <b>' + esc(x.ch.join(' puis ')) + '</b>, ' + esc(x.c) + '.</p>'
-            + '<p style="font-size:12px;color:var(--muted);line-height:1.6;">Une flèche vers le bas sur chaque temps (1-2-3-4) avec le métronome ci-dessous. Tu changes d’accord sur le temps 1 de la mesure suivante, jamais au milieu.</p></div>' : '');
+    var i = 0;
+    return ETAPES.map(function(e, n){
+      return '<div class="sh-sec" style="margin-top:12px;">' + esc(e.t) + '</div>' + e.ex.map(function(x){
+        var idx = i++, o = S.exo === idx;
+        return '<div class="ap-bloc" onclick="mfShExo(' + idx + ')"><div class="ap-i">🎯</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1].join(' → ')) + ' · lecteur animé</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
+          + (o ? plPanel(EXOS[idx]) : '');
+      }).join('') + (n === ETAPES.length - 1 ? '<div class="sh-note" style="margin-top:10px;">Quand tu enchaînes les 4 accords sans t’arrêter, tu es prêt pour les premiers chants du Débutant.</div>' : '');
     }).join('');
   }
   // ── Niveau de l'élève (fiche dans l'admin) et retour là où il en était ──
