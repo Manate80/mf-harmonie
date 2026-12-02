@@ -8814,7 +8814,7 @@ body{padding-top:34px;}
   if (host) host.appendChild(pg);
 
   // ── Métronome + flèches ──
-  function clic(fort){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = fort ? 1000 : 650; g.gain.value = fort ? 0.4 : 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.05); } catch(e){} }
+  function clic(fort){ try { jouerClick(!!fort); } catch(e){} }   // même son que le métronome de l'outil
   // Métronome = même carte que les Patterns de la bibliothèque : flèches ↓ qui s'agrandissent sur 1-2-3-4, pastilles, Bip/Voix, Écouter, BPM
   function stopMetroCard(){ [2,3,4].forEach(function(n){ try { if (typeof _elevePatState !== 'undefined' && _elevePatState['sh' + n] && _elevePatState['sh' + n].on) _elevePatStop('sh' + n); } catch(e){} }); S.run = false; }
   function stopMetro(){ stopMetroCard(); try { if (typeof plStop === 'function' && typeof PL !== 'undefined' && PL.on) plStop(); } catch(e){} }
