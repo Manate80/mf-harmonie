@@ -8839,7 +8839,7 @@ body{padding-top:34px;}
     var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 44;
     var colW = (avail - 3 * 12) / 4;
     var z = Math.max(0.4, Math.min(1, (colW - 10) / 92));
-    return '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin-bottom:14px;">' + noms.map(function(n){
+    return ukeBtns() + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin-bottom:14px;">' + noms.map(function(n){
       var d = diag(n); return d ? '<div onclick="mfShDiagClic(\'' + n.replace(/'/g, "\\'") + '\',event)" style="cursor:pointer;text-align:center;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(201,146,42,.25);border-radius:8px;padding:6px 0 2px;overflow:hidden;"><div style="font-weight:700;color:var(--orL);font-size:13px;">' + esc(n) + '</div><div style="zoom:' + z.toFixed(3) + ';">' + d + '</div></div>' : '';
     }).join('') + '</div>';
   }
@@ -8964,6 +8964,14 @@ body{padding-top:34px;}
   var PL = { on:false, k:0, t0:0, timer:null, cle:'' };
   function plRate(){ return S.plRate || 8; }
   function plBpm(){ return S.plBpm || 60; }
+  function sonUke(){ try { return localStorage.getItem('mf_test_uke') === 'tahitien' ? 'tahitien' : 'hawaien'; } catch(e){ return 'hawaien'; } }
+  window.mfShUke = function(v){ try { localStorage.setItem('mf_test_uke', v); } catch(e){} try { strum('C', 70); } catch(e){} rafraichir(); };
+  function ukeBtns(){
+    var c = sonUke();
+    return '<div class="sh-row" style="margin:0 0 8px;align-items:center;"><span style="font-size:12px;color:var(--muted);">Son du ukulélé :</span>'
+      + '<button class="sh-btn ' + (c === 'hawaien' ? 'on' : '') + '" style="font-size:12px;" onclick="mfShUke(\'hawaien\')">Hawaïen</button>'
+      + '<button class="sh-btn ' + (c === 'tahitien' ? 'on' : '') + '" style="font-size:12px;" onclick="mfShUke(\'tahitien\')">Tahitien</button></div>';
+  }
   function noteCourte(freq, dur){
     try { var ctx = getAudioCtx(), o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = freq;
       g.gain.setValueAtTime(0.22, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
@@ -8973,7 +8981,7 @@ body{padding-top:34px;}
   function strum(nom, ecart, dur){
     try {
       var acc = getAccordsEleveDict()[nom]; if (!acc) return;
-      var fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, 440.00];
+      var fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, sonUke() === 'tahitien' ? 880.00 : 440.00];
       acc.pts.forEach(function(p){ fr[p[1]] = p[0]; });
       fr.forEach(function(f, i){ setTimeout(function(){ if (dur) noteCourte(base[i] * Math.pow(2, f / 12), dur); else { try { jouerFreq(base[i] * Math.pow(2, f / 12)); } catch(e){} } }, i * ecart); });
     } catch(e){}
@@ -9107,7 +9115,7 @@ body{padding-top:34px;}
     }
     if (k === 0) plInfo('', false);
     var bim = k % 4, idx = Math.floor(k / rate) % ch.length;
-    var ghost = ((k + 1) % rate === 0) ? 0.8 : 0;   // doigts fantômes + flèches : uniquement le temps d'avant le changement
+    var ghost = ((k + 1) % rate === 0) ? 0.4 : 0;   // doigts fantômes + flèches : uniquement le temps d'avant le changement
     clic(bim === 0);
     if (S.plSon !== false) strum(ch[idx], 25, 0.9);
     if (st) { st.innerHTML = plStageHtml(x, idx, ghost); PL.cle = 'b'; }
@@ -9147,6 +9155,7 @@ body{padding-top:34px;}
       + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord tous les :</div>'
       + '<div class="sh-row" style="margin-bottom:8px;">' + [[2, '2 temps'], [4, '1 mesure'], [8, '2 mesures']].map(function(o){ return '<button class="sh-btn ' + (r === o[0] ? 'on' : '') + '" onclick="mfShRate(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShBpm(-5)">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + plBpm() + ' BPM</div><button class="sh-btn" onclick="mfShBpm(5)">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
+      + ukeBtns()
       + '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Ma vue du ukulélé :</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">' + [['droitier', '🤚 Droitier'], ['droitier-miroir', '🤚 Droitier miroir'], ['gaucher', '🤛 Gaucher'], ['gaucher-miroir', '🤛 Gaucher miroir']].map(function(o){ var act = ((eleveActif && eleveActif.vueUkulele) || 'droitier') === o[0]; return '<button class="sh-btn ' + (act ? 'on' : '') + '" style="font-size:12px;" onclick="mfShVue(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div id="pl-stage">' + plStageHtml(x, 0, 0) + '</div>'
