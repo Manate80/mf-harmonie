@@ -9000,12 +9000,15 @@ body{padding-top:34px;}
         }).join('')
       + '</div>';
   }
-  function mfvHoriz(nomAccord, infoApercu) {
-    const acc = getAccordsEleveDict()[nomAccord];
+  function mfvHoriz(nomAccord, infoApercu, main, miroir) {
+    const dict = getAccordsEleveDictParMain(main || 'droitier');
+    const acc = dict[nomAccord];
     if (!acc) return '<div style="font-size:11px;color:var(--muted);">' + (nomAccord || '—') + '</div>';
-    const accSuivant = infoApercu && infoApercu.chord && infoApercu.chord !== nomAccord ? getAccordsEleveDict()[infoApercu.chord] : null;
+    const accSuivant = infoApercu && infoApercu.chord && infoApercu.chord !== nomAccord ? dict[infoApercu.chord] : null;
     const maxFret = Math.max(acc.pts.reduce((m, p) => Math.max(m, p[0]), 0), accSuivant ? accSuivant.pts.reduce((m, p) => Math.max(m, p[0]), 0) : 0);
     const NF = Math.max(4, maxFret);
+    // Même vue que les chansons : miroir = cases dans l'autre sens ; gaucher = accords du miroir gaucher (dictionnaire choisi plus haut)
+    const ordreFrettes = []; for (let f = NF - 1; f >= 0; f--) ordreFrettes.push(f); if (miroir) ordreFrettes.reverse();
     const cW = 44, cH = 26, capW = 24, dotSz = 18; // manche allongé : large (horizontal) et étroit (vertical), réduit pour tenir sur l'écran
     // grille[corde][frette] = doigt (accord courant, base opaque)
     const grille = [0, 1, 2, 3].map(() => Array(NF).fill(null));
@@ -9031,7 +9034,7 @@ body{padding-top:34px;}
     for (let s = 0; s < 4; s++) {
       h += '<div style="display:flex;align-items:center;position:relative;">';
       h += '<div style="width:16px;font-size:12px;color:#7a7060;font-family:Georgia,serif;font-weight:700;text-align:center;">' + CORDES_N_ELEVE[s] + '</div>';
-      for (let f = NF - 1; f >= 0; f--) {
+      for (const f of ordreFrettes) {
         const pt = grille[s][f];
         const fant = fantomeGrille[s][f];
         let fleche = '';
@@ -9043,7 +9046,8 @@ body{padding-top:34px;}
               fleche = '<div class="fleche-deplacement ' + (cible[1] < s ? 'vers-haut' : 'vers-bas') + '" style="opacity:' + op + ';">' + (cible[1] < s ? '↑' : '↓') + '</div>';
             } else {
               const versSillet = cible[0] < f + 1;
-              fleche = '<div class="fleche-deplacement ' + (versSillet ? 'vers-droite' : 'vers-gauche') + '" style="opacity:' + op + ';">' + (versSillet ? '→' : '←') + '</div>';
+              const versDroite = miroir ? !versSillet : versSillet;
+              fleche = '<div class="fleche-deplacement ' + (versDroite ? 'vers-droite' : 'vers-gauche') + '" style="opacity:' + op + ';">' + (versDroite ? '→' : '←') + '</div>';
             }
           }
         }
@@ -9063,7 +9067,7 @@ body{padding-top:34px;}
     }
     // numéros de frettes sous la grille (décroissants vers le sillet, comme au jeu)
     h += '<div style="display:flex;margin-left:16px;">';
-    for (let f = NF - 1; f >= 0; f--) h += '<div style="width:' + cW + 'px;text-align:center;font-size:10px;color:var(--muted);">' + (f + 1) + '</div>';
+    for (const f of ordreFrettes) h += '<div style="width:' + cW + 'px;text-align:center;font-size:10px;color:var(--muted);">' + (f + 1) + '</div>';
     h += '</div>';
     h += '</div></div></div>';
     return h;
@@ -9074,8 +9078,9 @@ body{padding-top:34px;}
     var cur = x.ch[idx], nxt = x.ch[(idx + 1) % x.ch.length];
     var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 60, z = Math.max(0.6, Math.min(1, avail / 350));
     var info = (ghost && nxt !== cur) ? { chord: nxt, opacite: ghost } : null;
+    var vue = (eleveActif && eleveActif.vueUkulele) || 'droitier', mainV = vue.indexOf('gaucher') === 0 ? 'gaucher' : 'droitier', miroirV = vue.indexOf('miroir') !== -1;
     return '<div style="text-align:center;font-size:13px;margin:8px 0 2px;color:' + (ghost ? 'var(--orL)' : 'var(--muted)') + ';font-weight:' + (ghost ? 700 : 400) + ';">' + (ghost ? 'Prépare-toi : ' : 'Ensuite : ') + esc(nxt) + '</div>'
-      + '<div style="display:flex;justify-content:center;overflow:hidden;"><div style="zoom:' + z.toFixed(3) + ';padding:14px 24px 22px;">' + mfvHoriz(cur, info) + '</div></div>';
+      + '<div style="display:flex;justify-content:center;overflow:hidden;"><div style="zoom:' + z.toFixed(3) + ';padding:14px 24px 22px;">' + mfvHoriz(cur, info, mainV, miroirV) + '</div></div>';
   }
   function plArrows(j){
     for (var i = 0; i < 4; i++) { var a = document.getElementById('pl-a' + i); if (!a) continue; var on = (i === j); a.style.color = on ? 'var(--or)' : 'var(--muted)'; a.style.transform = on ? 'scale(1.35)' : 'scale(1)'; a.style.opacity = on ? 1 : 0.45; }
@@ -9125,6 +9130,7 @@ body{padding-top:34px;}
   window.mfShExo = function(i){ stopMetro(); S.exo = (S.exo === i) ? null : i; rafraichir(); };
   window.mfShRate = function(n){ stopMetro(); S.plRate = n; rafraichir(); };
   window.mfShBpm = function(d){ stopMetro(); S.plBpm = Math.max(40, Math.min(120, plBpm() + d)); rafraichir(); };
+  window.mfShVue = function(v){ stopMetro(); try { choisirVueUkuleleEleve(v); } catch(e){} rafraichir(); };
   window.mfShSon = function(){ stopMetro(); S.plSon = (S.plSon === false); rafraichir(); };
   function plPanel(x){
     var r = plRate();
@@ -9132,6 +9138,8 @@ body{padding-top:34px;}
       + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord tous les :</div>'
       + '<div class="sh-row" style="margin-bottom:8px;">' + [[2, '2 temps'], [4, '1 mesure'], [8, '2 mesures']].map(function(o){ return '<button class="sh-btn ' + (r === o[0] ? 'on' : '') + '" onclick="mfShRate(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShBpm(-5)">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + plBpm() + ' BPM</div><button class="sh-btn" onclick="mfShBpm(5)">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
+      + '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Ma vue du ukulélé :</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">' + [['droitier', '🤚 Droitier'], ['droitier-miroir', '🤚 Droitier miroir'], ['gaucher', '🤛 Gaucher'], ['gaucher-miroir', '🤛 Gaucher miroir']].map(function(o){ var act = ((eleveActif && eleveActif.vueUkulele) || 'droitier') === o[0]; return '<button class="sh-btn ' + (act ? 'on' : '') + '" style="font-size:12px;" onclick="mfShVue(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div id="pl-stage">' + plStageHtml(x, 0, 0) + '</div>'
       + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + [0, 1, 2, 3].map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (i + 1) + '</div></div>'; }).join('') + '</div>'
       + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
