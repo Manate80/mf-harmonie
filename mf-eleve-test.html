@@ -8867,17 +8867,33 @@ body{padding-top:34px;}
   function listeBiblio(){ try { var arr = LS.getArr('chansons') || []; return arr.filter(function(c){ try { return typeof chansonAccessible === 'function' ? chansonAccessible(c) : true; } catch(e){ return true; } }); } catch(e){ return []; } }
   function titreChant(id){ var c = listeBiblio().concat(LS.getArr('chansons') || []).find(function(x){ return String(x.id) === String(id); }); return c ? c.titre : null; }
   function fermerPick(){ var o = document.getElementById('sh-pick'); if (o) o.remove(); }
+  // Rythme du chant (sans accents, majuscules ni parenthèses) pour le comparer à celui de la case choisie
+  function normR(t){ return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, '').trim(); }
+  function famillesRythme(r){
+    var n = normR(r);
+    return n.indexOf('swing') === 0 ? ['swing', 'bossa', 'bossa nova', 'zouk love', 'zouk', 'slow'] : [n];
+  }
   function majListePick(q){
     var cont = document.getElementById('sh-pick-liste'); if (!cont) return;
     q = String(q || '').toLowerCase();
-    var l = listeBiblio().filter(function(c){ return !q || String(c.titre || '').toLowerCase().indexOf(q) >= 0 || String(c.interprete || '').toLowerCase().indexOf(q) >= 0; })
+    var rythme = S.pick ? String(S.pick).split('|')[1] : '';
+    var fam = rythme ? famillesRythme(rythme) : null;
+    var tous = !!S.pickTous || !fam;
+    var base = listeBiblio();
+    var duRythme = fam ? base.filter(function(c){ return fam.indexOf(normR(c.rythme || c.type)) >= 0; }) : base;
+    var src = tous ? base : duRythme;
+    var l = src.filter(function(c){ return !q || String(c.titre || '').toLowerCase().indexOf(q) >= 0 || String(c.interprete || '').toLowerCase().indexOf(q) >= 0; })
       .sort(function(x, y){ return String(x.titre || '').localeCompare(String(y.titre || ''), 'fr'); });
-    cont.innerHTML = l.length ? l.map(function(c){
+    var entete = '';
+    if (fam) entete = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--muted);"><span style="flex:1;">' + (tous ? 'Tous les chants de la bibliothèque' : 'Chants ' + esc(String(rythme).replace(/\s*\(.*?\)/, ''))) + '</span><button class="sh-btn" onclick="mfShPickTous()">' + (tous ? 'Seulement ce rythme' : 'Voir tous les chants') + '</button></div>';
+    var vide = (!tous && !duRythme.length) ? 'Aucun chant de ce rythme dans la bibliothèque pour l’instant. Touche « Voir tous les chants » pour choisir autre chose.' : 'Aucun chant trouvé.';
+    cont.innerHTML = entete + (l.length ? l.map(function(c){
       return '<div class="sh-chant" style="cursor:pointer;margin-left:0;" onclick="mfShPick(\'' + String(c.id).replace(/'/g, "\\'") + '\')"><span class="pl">+</span>' + esc(c.titre || '(sans titre)') + (c.interprete ? '<span class="en">' + esc(c.interprete) + '</span>' : '') + '</div>';
-    }).join('') : '<p style="font-size:13px;color:var(--muted);padding:10px;">Aucun chant trouvé dans la bibliothèque.</p>';
+    }).join('') : '<p style="font-size:13px;color:var(--muted);padding:10px;">' + vide + '</p>');
   }
+  window.mfShPickTous = function(){ S.pickTous = !S.pickTous; var i = document.getElementById('sh-pick-q'); majListePick(i ? i.value : ''); };
   window.mfShChoisir = function(cle){
-    S.pick = cle; fermerPick();
+    S.pick = cle; S.pickTous = false; fermerPick();
     var o = document.createElement('div'); o.id = 'sh-pick';
     o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;flex-direction:column;padding:16px;';
     o.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:10px;"><input id="sh-pick-q" class="search-input" type="text" placeholder="Rechercher un chant de la bibliothèque…" style="flex:1;" oninput="mfShPickQ(this.value)"><button class="sh-btn" onclick="mfShPickFermer()">✕</button></div><div id="sh-pick-liste" style="flex:1;overflow-y:auto;"></div>';
