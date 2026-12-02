@@ -8744,6 +8744,15 @@ body{padding-top:34px;}
 .sh-pts{list-style:none;display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:0;}
 .sh-pts li{padding-left:22px;position:relative;font-size:14px;}
 .sh-pts li::before{content:"♪";position:absolute;left:0;color:var(--or);}
+.fleche-deplacement{position:absolute;top:50%;margin-top:-15px;font-size:26px;font-weight:900;color:var(--or);z-index:3;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:rgba(212,175,55,.28);border-radius:50%;text-shadow:0 0 6px rgba(0,0,0,.9);}
+.fleche-deplacement.vers-droite{right:-20px;animation:flotteDroite .9s ease-in-out infinite;}
+.fleche-deplacement.vers-gauche{left:-20px;animation:flotteGauche .9s ease-in-out infinite;}
+.fleche-deplacement.vers-haut{top:-24px;margin-top:0;animation:flotteHaut .9s ease-in-out infinite;}
+.fleche-deplacement.vers-bas{top:auto;bottom:-24px;margin-top:0;animation:flotteBas .9s ease-in-out infinite;}
+@keyframes flotteDroite{0%,100%{transform:translateX(0);opacity:.55;}50%{transform:translateX(7px);opacity:1;}}
+@keyframes flotteGauche{0%,100%{transform:translateX(0);opacity:.55;}50%{transform:translateX(-7px);opacity:1;}}
+@keyframes flotteHaut{0%,100%{transform:translateY(0);opacity:.55;}50%{transform:translateY(-6px);opacity:1;}}
+@keyframes flotteBas{0%,100%{transform:translateY(0);opacity:.55;}50%{transform:translateY(6px);opacity:1;}}
 .sh-note{background:rgba(0,188,212,.08);border:1px solid rgba(0,188,212,.35);color:var(--cyanL);font-size:13px;padding:10px 12px;border-radius:4px;margin-bottom:14px;}
 .sh-sec{font-family:Georgia,serif;font-size:11px;color:var(--or);letter-spacing:2px;text-transform:uppercase;margin:18px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
 .sh-metro{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;background:var(--card2);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;}
@@ -8969,11 +8978,104 @@ body{padding-top:34px;}
       fr.forEach(function(f, i){ setTimeout(function(){ if (dur) noteCourte(base[i] * Math.pow(2, f / 12), dur); else { try { jouerFreq(base[i] * Math.pow(2, f / 12)); } catch(e){} } }, i * ecart); });
     } catch(e){}
   }
-  function plStageHtml(x, idx, prep){
+  // ── Ukulélé virtuel copié de la vidéo Starter (manche horizontal, doigts en couleur, accord suivant en fantôme + flèches de déplacement) ──
+  function mfvMain() {
+    return '<svg width="46" height="64" viewBox="0 0 80 112" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">'
+      + '<ellipse cx="40" cy="86" rx="28" ry="22" fill="#c8a882" stroke="#9a7850" stroke-width="1"/>'
+      + '<ellipse cx="11" cy="73" rx="7" ry="11" fill="#c8a882" stroke="#9a7850" stroke-width="1" transform="rotate(-28,11,73)"/>'
+      + '<rect x="14" y="27" width="13" height="40" rx="6" fill="#c8a882" stroke="#9a7850" stroke-width="1"/>'
+      + '<rect x="29" y="19" width="13" height="46" rx="6" fill="#c8a882" stroke="#9a7850" stroke-width="1"/>'
+      + '<rect x="44" y="23" width="12" height="43" rx="6" fill="#c8a882" stroke="#9a7850" stroke-width="1"/>'
+      + '<rect x="57" y="33" width="10" height="35" rx="5" fill="#c8a882" stroke="#9a7850" stroke-width="1"/>'
+      + '<circle cx="20.5" cy="33" r="7.2" fill="' + CLR_D.index + '" stroke="#0A0A0A" stroke-width="0.6"/>'
+      + '<circle cx="35.5" cy="25" r="7.2" fill="' + CLR_D.majeur + '" stroke="#0A0A0A" stroke-width="0.6"/>'
+      + '<circle cx="50" cy="29" r="6.7" fill="' + CLR_D.annulaire + '" stroke="#0A0A0A" stroke-width="0.6"/>'
+      + '<circle cx="62" cy="39" r="5.8" fill="' + CLR_D.auriculaire + '" stroke="#0A0A0A" stroke-width="0.6"/>'
+      + '</svg>';
+  }
+  function mfvLegende() {
+    return '<div style="display:flex;flex-direction:column;gap:3px;margin-top:4px;">'
+      + [['index','Index'],['majeur','Majeur'],['annulaire','Annulaire'],['auriculaire','Auriculaire']].map(function(f){
+          return '<div style="display:flex;align-items:center;gap:4px;"><div style="width:8px;height:8px;border-radius:50%;background:' + CLR_D[f[0]] + ';flex-shrink:0;"></div><span style="font-size:8px;color:var(--muted);white-space:nowrap;">' + f[1] + '</span></div>';
+        }).join('')
+      + '</div>';
+  }
+  function mfvHoriz(nomAccord, infoApercu) {
+    const acc = getAccordsEleveDict()[nomAccord];
+    if (!acc) return '<div style="font-size:11px;color:var(--muted);">' + (nomAccord || '—') + '</div>';
+    const accSuivant = infoApercu && infoApercu.chord && infoApercu.chord !== nomAccord ? getAccordsEleveDict()[infoApercu.chord] : null;
+    const maxFret = Math.max(acc.pts.reduce((m, p) => Math.max(m, p[0]), 0), accSuivant ? accSuivant.pts.reduce((m, p) => Math.max(m, p[0]), 0) : 0);
+    const NF = Math.max(4, maxFret);
+    const cW = 44, cH = 26, capW = 24, dotSz = 18; // manche allongé : large (horizontal) et étroit (vertical), réduit pour tenir sur l'écran
+    // grille[corde][frette] = doigt (accord courant, base opaque)
+    const grille = [0, 1, 2, 3].map(() => Array(NF).fill(null));
+    acc.pts.forEach(p => { if (p[0] - 1 >= 0 && p[0] - 1 < NF) grille[p[1]][p[0] - 1] = p[2]; });
+    // position (corde, frette) par doigt sur l'accord courant, pour repérer les déplacements
+    const posActuelleParDoigt = {};
+    acc.pts.forEach(p => { posActuelleParDoigt[p[2]] = { fret: p[0], corde: p[1] }; });
+    // fantômes translucides : points de l'accord suivant absents (à cette exacte position) du diagramme courant
+    const fantomeGrille = [0, 1, 2, 3].map(() => Array(NF).fill(null));
+    if (accSuivant) {
+      accSuivant.pts.forEach(p => {
+        const [fret, corde, doigt] = p;
+        if (grille[corde][fret - 1] === doigt) return; // déjà opaque à l'identique, rien à ajouter
+        if (fret - 1 >= 0 && fret - 1 < NF) fantomeGrille[corde][fret - 1] = doigt;
+      });
+    }
+  
+    let h = '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;">';
+    h += '<div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' + mfvMain() + mfvLegende() + '</div>';
+    h += '<div style="display:flex;align-items:center;">';
+    h += '<div style="font-family:Georgia,serif;font-size:20px;font-weight:700;color:var(--orL);margin-right:14px;min-width:44px;text-align:center;">' + nomAccord + '</div>';
+    h += '<div style="display:flex;flex-direction:column;">';
+    for (let s = 0; s < 4; s++) {
+      h += '<div style="display:flex;align-items:center;position:relative;">';
+      h += '<div style="width:16px;font-size:12px;color:#7a7060;font-family:Georgia,serif;font-weight:700;text-align:center;">' + CORDES_N_ELEVE[s] + '</div>';
+      for (let f = NF - 1; f >= 0; f--) {
+        const pt = grille[s][f];
+        const fant = fantomeGrille[s][f];
+        let fleche = '';
+        if (pt && accSuivant) {
+          const cible = posActuelleParDoigt[pt] && accSuivant.pts.find(p => p[2] === pt);
+          if (cible && (cible[1] !== s || cible[0] !== f + 1)) {
+            const op = infoApercu.opacite;
+            if (cible[1] !== s) {
+              fleche = '<div class="fleche-deplacement ' + (cible[1] < s ? 'vers-haut' : 'vers-bas') + '" style="opacity:' + op + ';">' + (cible[1] < s ? '↑' : '↓') + '</div>';
+            } else {
+              const versSillet = cible[0] < f + 1;
+              fleche = '<div class="fleche-deplacement ' + (versSillet ? 'vers-droite' : 'vers-gauche') + '" style="opacity:' + op + ';">' + (versSillet ? '→' : '←') + '</div>';
+            }
+          }
+        }
+        // la corde : ligne horizontale continue, le point de doigt vient "se poser" dessus
+        h += '<div style="width:' + cW + 'px;height:' + cH + 'px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;">';
+        h += '<div style="position:absolute;left:0;right:0;top:50%;height:1px;background:#4a4a4a;"></div>';
+        h += '<div style="position:absolute;top:0;bottom:0;left:0;width:1px;background:#3a3a3a;"></div>';
+        if (pt) h += '<div style="width:' + dotSz + 'px;height:' + dotSz + 'px;border-radius:50%;background:' + (CLR_D[pt] || '#C9922A') + ';position:relative;z-index:2;box-shadow:0 0 0 2px rgba(0,0,0,.4);"></div>' + fleche;
+        else if (fant) h += '<div style="width:' + dotSz + 'px;height:' + dotSz + 'px;border-radius:50%;background:' + (CLR_D[fant] || '#C9922A') + ';opacity:' + infoApercu.opacite + ';position:relative;z-index:2;"></div>';
+        h += '</div>';
+      }
+      // sillet (cordon blanc) + case ouverte/mute à droite
+      const ouvert = acc.dessus[s] === 'o';
+      h += '<div style="width:3px;height:' + cH + 'px;background:#fff;margin:0 2px;"></div>';
+      h += '<div style="width:' + capW + 'px;height:' + cH + 'px;display:flex;align-items:center;justify-content:center;font-size:13px;color:' + (ouvert ? '#4CAF50' : 'transparent') + ';">' + (ouvert ? 'O' : '') + '</div>';
+      h += '</div>';
+    }
+    // numéros de frettes sous la grille (décroissants vers le sillet, comme au jeu)
+    h += '<div style="display:flex;margin-left:16px;">';
+    for (let f = NF - 1; f >= 0; f--) h += '<div style="width:' + cW + 'px;text-align:center;font-size:10px;color:var(--muted);">' + (f + 1) + '</div>';
+    h += '</div>';
+    h += '</div></div></div>';
+    return h;
+  }
+  // Scène : ukulélé virtuel (accord en cours en doigts pleins) ; l'accord suivant apparaît en fantôme avec les flèches de déplacement
+  // dans la dernière mesure avant le changement (opacité = ghost, entre 0.3 et 0.85)
+  function plStageHtml(x, idx, ghost){
     var cur = x.ch[idx], nxt = x.ch[(idx + 1) % x.ch.length];
-    return '<div style="display:flex;align-items:flex-start;justify-content:center;gap:18px;margin:12px 0;">'
-      + '<div style="text-align:center;"><div style="font-size:12px;color:var(--muted);">Maintenant</div><div style="font-weight:700;color:var(--orL);font-size:24px;margin:2px 0 6px;">' + esc(cur) + '</div>' + genDiagEleve(cur, true) + '</div>'
-      + '<div style="text-align:center;padding:4px 8px;border-radius:8px;opacity:' + (prep ? 1 : 0.65) + ';' + (prep ? 'outline:2px solid var(--or);' : '') + '"><div style="font-size:12px;color:' + (prep ? 'var(--orL)' : 'var(--muted)') + ';font-weight:' + (prep ? 700 : 400) + ';">' + (prep ? 'Prépare-toi' : 'Ensuite') + '</div><div style="font-weight:700;font-size:16px;margin:2px 0 6px;">' + esc(nxt) + '</div><div style="zoom:.7;">' + genDiagEleve(nxt) + '</div></div></div>';
+    var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 60, z = Math.max(0.6, Math.min(1, avail / 350));
+    var info = (ghost && nxt !== cur) ? { chord: nxt, opacite: ghost } : null;
+    return '<div style="text-align:center;font-size:13px;margin:8px 0 2px;color:' + (ghost ? 'var(--orL)' : 'var(--muted)') + ';font-weight:' + (ghost ? 700 : 400) + ';">' + (ghost ? 'Prépare-toi : ' : 'Ensuite : ') + esc(nxt) + '</div>'
+      + '<div style="display:flex;justify-content:center;overflow:hidden;"><div style="zoom:' + z.toFixed(3) + ';padding:14px 24px 22px;">' + mfvHoriz(cur, info) + '</div></div>';
   }
   function plArrows(j){
     for (var i = 0; i < 4; i++) { var a = document.getElementById('pl-a' + i); if (!a) continue; var on = (i === j); a.style.color = on ? 'var(--or)' : 'var(--muted)'; a.style.transform = on ? 'scale(1.35)' : 'scale(1)'; a.style.opacity = on ? 1 : 0.45; }
@@ -8984,7 +9086,7 @@ body{padding-top:34px;}
     PL.on = false; if (PL.timer) { clearTimeout(PL.timer); PL.timer = null; }
     plBtn(false); plArrows(-1);
     var x = EXOS[S.exo], st = document.getElementById('pl-stage');
-    if (x && st) { st.innerHTML = plStageHtml(x, 0, false); PL.cle = ''; }
+    if (x && st) { st.innerHTML = plStageHtml(x, 0, 0); PL.cle = ''; }
     plInfo('Appuie sur Lancer.');
   }
   function plBeat(k){
@@ -8992,14 +9094,15 @@ body{padding-top:34px;}
     var ch = x.ch, rate = plRate(), st = document.getElementById('pl-stage');
     if (k < 0) {
       clic(k === -4); plArrows(k + 4); plInfo('Prépare-toi… ' + (k + 5));
-      if (st && PL.cle !== 'ci') { st.innerHTML = plStageHtml(x, 0, false); PL.cle = 'ci'; }
+      if (st && PL.cle !== 'ci') { st.innerHTML = plStageHtml(x, 0, 0); PL.cle = 'ci'; }
       return;
     }
-    var bim = k % 4, idx = Math.floor(k / rate) % ch.length, prep = ((k + 1) % rate === 0);
+    var bim = k % 4, idx = Math.floor(k / rate) % ch.length;
+    var rem = rate - (k % rate), W = Math.min(rate, 4);
+    var ghost = rem <= W ? (W > 1 ? 0.3 + 0.55 * (W - rem) / (W - 1) : 0.85) : 0;
     clic(bim === 0);
     if (S.plSon !== false) strum(ch[idx], 25, 0.9);
-    var cle = idx + '|' + prep;
-    if (st && cle !== PL.cle) { st.innerHTML = plStageHtml(x, idx, prep); PL.cle = cle; }
+    if (st) { st.innerHTML = plStageHtml(x, idx, ghost); PL.cle = 'b'; }
     plArrows(bim);
     plInfo(ch[idx] + ' · temps ' + (bim + 1) + (rate >= 4 ? ' · mesure ' + (Math.floor((k % rate) / 4) + 1) + '/' + (rate / 4) : ''));
   }
@@ -9029,7 +9132,7 @@ body{padding-top:34px;}
       + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord tous les :</div>'
       + '<div class="sh-row" style="margin-bottom:8px;">' + [[2, '2 temps'], [4, '1 mesure'], [8, '2 mesures']].map(function(o){ return '<button class="sh-btn ' + (r === o[0] ? 'on' : '') + '" onclick="mfShRate(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShBpm(-5)">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + plBpm() + ' BPM</div><button class="sh-btn" onclick="mfShBpm(5)">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
-      + '<div id="pl-stage">' + plStageHtml(x, 0, false) + '</div>'
+      + '<div id="pl-stage">' + plStageHtml(x, 0, 0) + '</div>'
       + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + [0, 1, 2, 3].map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (i + 1) + '</div></div>'; }).join('') + '</div>'
       + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
       + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button></div>';
