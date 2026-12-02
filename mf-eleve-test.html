@@ -9223,7 +9223,7 @@ body{padding-top:34px;}
   // ── Exercice accords + rythme : Intermédiaire, Confirmé et onglet « Exercice » de chaque chant.
   //    Compte à rebours silencieux, puis le métronome et le pattern du rythme à travailler (bibliothèque de patterns)
   //    démarrent sur le temps 1, pendant que le ukulélé virtuel change d'accord (doigts fantômes le temps d'avant) ──
-  var RX = { on:false, k:0, t0:0, timer:null, cle:'', c:null }, RXSONG = null;
+  var RX = { on:false, n:0, next:0, run:0, timer:null, cle:'', c:null }, RXSONG = null;
   function rxE(k){ S.rxs = S.rxs || {}; return S.rxs[k] || (S.rxs[k] = {}); }
   function rxBpm(k){
     var e = rxE(k); if (e.bpm) return e.bpm;
@@ -9277,26 +9277,48 @@ body{padding-top:34px;}
   function rxCtx(k){
     var e = rxE(k), L = rxListe(k).all, p = L[Math.min(e.idx || 0, L.length - 1)]; if (!p) return null;
     var seq = Array.isArray(p.pattern) ? p.pattern.slice() : String(p.pattern).split('');
-    var loop = p.patternLoopBeats || p.mesure || 4, mes = p.mesure || 4, len = seq.length;
-    var c = { k:k, seq:seq, loop:loop, mes:mes, len:len, stepMs:(60000 / rxBpm(k)) * loop / len, spb:Math.max(1, Math.round(len / loop)) };
+    var loop = p.patternLoopBeats || p.mesure || 4, mes = p.mesure || 4, len = seq.length, taps = [];
+    // Même règle que la bibliothèque : timing exact enregistré dans l'admin (patternTaps) s'il existe, sinon répartition égale des flèches
+    if (Array.isArray(p.patternTaps) && p.patternTaps.length) taps = p.patternTaps.filter(function(t){ return t && t.seqIndex >= 0 && t.seqIndex < len && seq[t.seqIndex] !== '-'; }).map(function(t){ return { offsetBeats:t.offsetBeats, seqIndex:t.seqIndex }; });
+    if (!taps.length) seq.forEach(function(f, i){ if (f !== '-') taps.push({ offsetBeats:(i / len) * loop, seqIndex:i }); });
+    taps.sort(function(x, y){ return x.offsetBeats - y.offsetBeats; });
+    var c = { k:k, seq:seq, loop:loop, mes:mes, len:len, taps:taps, M:(e.m === 2 ? 2 : 1) };
     if (k === 'song') { var bc = rxSongBeats(); if (!bc) return null; c.beatCh = bc.beats; c.NT = bc.NT; }
-    else { c.bar = Math.max(1, Math.round(mes * len / loop)) * (e.m === 2 ? 2 : 1); c.ch = rxChords(k); }
+    else c.ch = rxChords(k);
     return c;
   }
   function rxStage(c, idx, ghost){
     if (c.beatCh) { var cur = c.beatCh[idx % c.beatCh.length], nxt = c.beatCh[(idx + 1) % c.beatCh.length]; return plStageHtml({ ch:[cur, nxt] }, 0, ghost); }
     return plStageHtml({ ch:c.ch }, idx, ghost);
   }
+  // Pause (tiret) : comme dans l'admin et la bibliothèque, une flèche ↑ et une flèche ↓ très pâles l'une sur l'autre
   function rxRow(c){
-    return '<div id="rx-row-' + c.k + '" style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:8px 0;">' + c.seq.map(function(f, i){
-      if (f === '-') return '<span id="rx-s' + i + '-' + c.k + '" style="padding:2px 6px;border-radius:8px;font-size:26px;font-weight:900;color:var(--muted);opacity:.3;">–</span>';
-      var bas = (f === 'B' || f === 'b' || f === 'L');
-      return '<span id="rx-s' + i + '-' + c.k + '" style="padding:2px 6px;border-radius:8px;font-size:28px;font-weight:900;color:' + (bas ? '#e74c3c' : '#27ae60') + ';opacity:' + ((f === 'b' || f === 'h') ? '.4' : '1') + ';">' + (bas ? '↓' : '↑') + '</span>';
+    return '<div id="rx-row-' + c.k + '" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0;margin:8px 0;min-height:52px;background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:8px 4px;">' + c.seq.map(function(f, i){
+      if (f === '-') return '<span id="rx-s' + i + '-' + c.k + '" style="position:relative;display:inline-block;width:19px;height:32px;vertical-align:middle;">'
+        + '<span style="position:absolute;top:-2px;left:0;width:100%;text-align:center;color:#27ae60;opacity:.3;font-size:14px;font-weight:900;line-height:1;">↑</span>'
+        + '<span style="position:absolute;bottom:-2px;left:0;width:100%;text-align:center;color:#e74c3c;opacity:.3;font-size:14px;font-weight:900;line-height:1;">↓</span></span>';
+      var bas = (f === 'B' || f === 'b' || f === 'L'), tr = (f === 'b' || f === 'h');
+      return '<span id="rx-s' + i + '-' + c.k + '" style="color:' + (bas ? '#e74c3c' : '#27ae60') + ';opacity:' + (tr ? '0.4' : '1') + ';display:inline-block;font-weight:900;font-size:28px;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span>';
     }).join('') + '</div>';
   }
-  function rxHi(i){
+  function rxBeats(c){
+    var h = '<div style="display:flex;gap:8px;justify-content:center;margin:6px 0;">';
+    for (var i = 0; i < c.mes; i++) h += '<div id="rx-b' + i + '-' + c.k + '" style="width:26px;height:26px;border-radius:50%;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--muted);transition:transform .1s;">' + (i + 1) + '</div>';
+    return h + '</div>';
+  }
+  function rxPast(bi){
     var c = RX.c; if (!c) return;
-    for (var q = 0; q < c.len; q++) { var e = document.getElementById('rx-s' + q + '-' + c.k); if (!e) continue; var on = (q === i); e.style.background = on ? 'rgba(201,146,42,.35)' : 'transparent'; e.style.transform = on ? 'scale(1.25)' : 'scale(1)'; }
+    for (var i = 0; i < c.mes; i++) { var el = document.getElementById('rx-b' + i + '-' + c.k); if (!el) continue; var on = (i === bi); el.style.background = on ? 'var(--or)' : 'var(--card2)'; el.style.color = on ? '#000' : 'var(--muted)'; el.style.transform = on ? 'scale(1.25)' : 'scale(1)'; }
+  }
+  function rxPulse(i){
+    var c = RX.c; if (!c) return; var el = document.getElementById('rx-s' + i + '-' + c.k); if (!el) return;
+    el.style.transform = 'scale(1.7)'; setTimeout(function(){ if (el) el.style.transform = 'scale(1)'; }, 160);
+  }
+  // ↓ / ↑ à côté du ukulélé virtuel : s'allume au même instant que la frappe entendue
+  function rxHit(bas, long){
+    var c = RX.c; if (!c) return; var el = document.getElementById('rx-hit-' + c.k); if (!el) return;
+    el.innerHTML = long ? mfFlecheLongue() : (bas ? '↓' : '↑'); el.style.color = bas ? '#e74c3c' : '#27ae60'; el.style.opacity = '1';
+    setTimeout(function(){ if (el) el.style.opacity = '0.15'; }, 170);
   }
   function rxInfo(t, grand){
     var e = document.getElementById('rx-info-' + (RX.c && RX.c.k)); if (!e) return; e.textContent = t;
@@ -9305,54 +9327,71 @@ body{padding-top:34px;}
   function rxBtn(on){ var b = document.getElementById('rx-btn-' + (RX.c && RX.c.k)); if (b) b.textContent = on ? '■ Arrêter' : '▶ Lancer'; }
   function rxStop(){
     if (typeof RX === 'undefined' || !RX) return;
-    var was = RX.on; RX.on = false; if (RX.timer) { clearTimeout(RX.timer); RX.timer = null; }
+    var was = RX.on; RX.on = false; RX.run++; if (RX.timer) { clearTimeout(RX.timer); RX.timer = null; }
     if (!was || !RX.c) return;
-    rxBtn(false); rxHi(-1);
+    rxBtn(false); rxPast(-1);
     var st = document.getElementById('rx-stage-' + RX.c.k);
     if (st) { st.innerHTML = rxStage(RX.c, 0, 0); RX.cle = ''; }
+    var h = document.getElementById('rx-hit-' + RX.c.k); if (h) h.style.opacity = '0.15';
     rxInfo('Appuie sur Lancer.');
   }
   window.mfRxStop = function(){ try { rxStop(); } catch(e){} };
-  function rxStep(k){
-    var c = RX.c, st = document.getElementById('rx-stage-' + c.k);
-    if (k < 0) {
-      rxInfo('Prêt ?  ' + (-k), true);
-      if (st && RX.cle !== 'ci') { st.innerHTML = rxStage(c, 0, 0); RX.cle = 'ci'; }
-      return;
-    }
-    if (k === 0) rxInfo('', false);
-    var i = k % c.len, f = c.seq[i], cur, ghost, cle, info;
-    if (c.beatCh) {
-      var b = Math.floor(k * c.loop / c.len), n = c.beatCh.length, nxt = c.beatCh[(b + 1) % n];
-      cur = c.beatCh[b % n]; ghost = (nxt !== cur) ? 0.4 : 0; cle = (b % n) + '|' + ghost;
-      if ((k * c.loop) % c.len === 0) clic((b % c.NT) === 0);
-      info = cur + ' · mesure ' + ((Math.floor(b / c.NT) % Math.ceil(n / c.NT)) + 1) + '/' + Math.ceil(n / c.NT);
-      if (RX.cle !== cle && st) { st.innerHTML = rxStage(c, b % n, ghost); RX.cle = cle; }
-    } else {
-      var idx = Math.floor(k / c.bar) % c.ch.length, pos = k % c.bar, M = (rxE(c.k).m === 2 ? 2 : 1);
-      cur = c.ch[idx]; ghost = (pos >= c.bar - c.spb) ? 0.4 : 0;   // doigts fantômes + flèches : seulement le temps d'avant le changement
-      if ((k * c.loop) % c.len === 0) clic(((k * c.loop / c.len) % c.mes) === 0);
-      cle = idx + '|' + ghost; info = cur + ' · mesure ' + (Math.floor(pos / (c.bar / M)) + 1) + '/' + M;
-      if (RX.cle !== cle && st) { st.innerHTML = rxStage(c, idx, ghost); RX.cle = cle; }
-    }
-    if (S.plSon !== false && f !== '-') {
-      var bas = (f === 'B' || f === 'b' || f === 'L'), leger = (f === 'b' || f === 'h');
-      strum(cur, bas ? (f === 'L' ? 45 : 25) : 14, bas ? 0.9 : 0.5, !bas, leger ? 0.08 : (bas ? 0.22 : 0.14));
-    }
-    rxHi(i); rxInfo(info);
+  // Tout est calé sur l'horloge audio (comme la bibliothèque) : le bip, la frappe entendue, la flèche qui bat et le ↓/↑ du ukulélé partent du même instant
+  function rxAt(t, fn){
+    var run = RX.run, d = Math.max(0, (getAudioCtx().currentTime - 0) <= t ? (t - getAudioCtx().currentTime) * 1000 : 0);
+    setTimeout(function(){ if (RX.on && RX.run === run) fn(); }, d);
   }
-  function rxTick(){
-    if (!RX.on) return;
-    if (!document.getElementById('rx-stage-' + RX.c.k)) { RX.on = false; return; }
-    var beatMs = 60000 / rxBpm(RX.c.k);
-    if (RX.k < 0) {
-      rxStep(RX.k); RX.k++;
-      if (RX.k === 0) RX.t0 = performance.now() + beatMs;   // le métronome et le pattern démarrent à la fin du compte à rebours, directement sur le temps 1
-      RX.timer = setTimeout(rxTick, beatMs);
-      return;
+  function rxClicAt(accent, t){
+    try { var ctx = getAudioCtx(), o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = accent ? 1000 : 660; o.type = 'square'; g.gain.setValueAtTime(accent ? 0.4 : 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.start(t); o.stop(t + 0.06); } catch(e){}
+  }
+  // Coup vers le bas : cordes de sol à la ; vers le haut : de la à sol (même sens que la flèche)
+  function rxStrumAt(nom, t, bas, ecart, vol, dur){
+    try {
+      var acc = getAccordsEleveDict()[nom]; if (!acc) return;
+      var ctx = getAudioCtx(), fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, sonUke() === 'tahitien' ? 880.00 : 440.00];
+      acc.pts.forEach(function(p){ fr[p[1]] = p[0]; });
+      (bas ? [0, 1, 2, 3] : [3, 2, 1, 0]).forEach(function(i, n){
+        var w = t + n * ecart, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = base[i] * Math.pow(2, fr[i] / 12);
+        g.gain.setValueAtTime(vol, w); g.gain.exponentialRampToValueAtTime(0.001, w + dur); o.connect(g); g.connect(ctx.destination); o.start(w); o.stop(w + dur);
+      });
+    } catch(e){}
+  }
+  function rxBeat(n, T, sec){
+    var c = RX.c, cur, nxt, ghost, info, bm = n % c.mes, st = document.getElementById('rx-stage-' + c.k), idx = 0;
+    if (c.beatCh) {
+      var N = c.beatCh.length; cur = c.beatCh[n % N]; nxt = c.beatCh[(n + 1) % N]; ghost = (nxt !== cur) ? 0.4 : 0;
+      var tm = Math.ceil(N / c.NT); info = cur + ' · mesure ' + ((Math.floor(n / c.NT) % tm) + 1) + '/' + tm;
+      rxClicAt((n % c.NT) === 0, T);
+    } else {
+      var span = c.mes * c.M; idx = Math.floor(n / span) % c.ch.length; cur = c.ch[idx]; ghost = ((n + 1) % span === 0) ? 0.4 : 0;   // doigts fantômes + flèches : seulement le temps d'avant le changement
+      info = cur + ' · mesure ' + (Math.floor((n % span) / c.mes) + 1) + '/' + c.M;
+      rxClicAt(bm === 0, T);
     }
-    rxStep(RX.k); RX.k++;
-    RX.timer = setTimeout(rxTick, Math.max(0, RX.t0 + RX.k * RX.c.stepMs - performance.now()));
+    var cle = (c.beatCh ? (n % c.beatCh.length) : idx) + '|' + ghost;
+    rxAt(T, function(){
+      if (n === 0) rxInfo('', false);
+      rxPast(bm); rxInfo(info);
+      var s2 = document.getElementById('rx-stage-' + c.k);
+      if (s2 && RX.cle !== cle) { s2.innerHTML = rxStage(c, c.beatCh ? (n % c.beatCh.length) : idx, ghost); RX.cle = cle; }
+    });
+    _patTapsDansTemps(c.taps, c.loop, 0, n, false).forEach(function(x){
+      var f = c.seq[x.tap.seqIndex], bas = (f === 'B' || f === 'b' || f === 'L'), leger = (f === 'b' || f === 'h'), tt = T + x.d * sec;
+      if (S.plSon !== false) rxStrumAt(cur, tt, bas, f === 'L' ? 0.045 : (bas ? 0.025 : 0.014), leger ? 0.08 : (bas ? 0.22 : 0.14), bas ? 0.9 : 0.5);
+      rxAt(tt, function(){ rxPulse(x.tap.seqIndex); rxHit(bas, f === 'L'); });
+    });
+  }
+  function rxSched(){
+    if (!RX.on) return;
+    var c = RX.c, ctx = getAudioCtx(), sec = 60 / rxBpm(c.k);
+    while (RX.next < ctx.currentTime + 0.12) {
+      var n = RX.n, T = RX.next;
+      if (n < 0) {   // compte à rebours silencieux, au rythme du BPM
+        rxAt(T, (function(n){ return function(){ rxInfo('Prêt ?  ' + (-n), true); var st = document.getElementById('rx-stage-' + c.k); if (st && RX.cle !== 'ci') { st.innerHTML = rxStage(c, 0, 0); RX.cle = 'ci'; } }; })(n));
+      } else rxBeat(n, T, sec);   // le métronome et le pattern démarrent à la fin du compte à rebours, directement sur le temps 1
+      RX.next += sec; RX.n++;
+    }
+    RX.timer = setTimeout(rxSched, 25);
   }
   function rxRefresh(k){
     if (k === 'song') { var h = document.getElementById('rx-song-host'); if (h) h.innerHTML = rxPanel('song'); }
@@ -9363,8 +9402,9 @@ body{padding-top:34px;}
     if (RX.on) { rxStop(); return; }
     stopMetro(); var c = rxCtx(k); if (!c) return;
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){}
-    try { var cx = getAudioCtx(); if (cx && cx.state === 'suspended') cx.resume(); } catch(e){}
-    RX.c = c; RX.on = true; RX.k = -3; RX.cle = ''; RX.t0 = 0; rxBtn(true); rxTick();
+    var cx = null; try { cx = getAudioCtx(); if (cx && cx.state === 'suspended') cx.resume(); } catch(e){}
+    if (!cx) return;
+    RX.c = c; RX.on = true; RX.run++; RX.n = -3; RX.cle = ''; RX.next = cx.currentTime + 0.1; rxBtn(true); rxSched();
   };
   window.mfShRxOpen = function(k){ stopMetro(); S.rxOpen = (S.rxOpen === k) ? null : k; rafraichir(); };
   window.mfShRxN = function(n, k){ stopMetro(); rxE(k).n = n; rxRefresh(k); };
@@ -9399,7 +9439,8 @@ body{padding-top:34px;}
     h += '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShRxBpm(-5,' + qk + ')">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + rxBpm(k) + ' BPM</div><button class="sh-btn" onclick="mfShRxBpm(5,' + qk + ')">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
       + ukeBtns() + vueBtns()
       + '<div id="rx-stage-' + k + '">' + rxStage(c, 0, 0) + '</div>'
-      + rxRow(c)
+      + '<div id="rx-hit-' + k + '" style="text-align:center;height:46px;line-height:46px;font-size:38px;font-weight:900;opacity:.15;transition:opacity .12s;">↓</div>'
+      + rxBeats(c) + rxRow(c)
       + '<div id="rx-info-' + k + '" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
       + '<button id="rx-btn-' + k + '" class="sh-btn on" style="width:100%;" onclick="mfShRxPlay(' + qk + ')">▶ Lancer</button></div>';
     return h;
