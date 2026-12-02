@@ -8771,6 +8771,8 @@ body{padding-top:34px;}
 <script>
 (function(){
   var S = { tab:'accueil', niv:'debutant', ouv:{}, bpm:80, mode:'bas', mesure:4, run:false };
+  // La tonalité choisie à l'Intermédiaire / au Confirmé est retenue sur cet appareil
+  try { var _tr = JSON.parse(localStorage.getItem('mf_test_ton') || '{}') || {}; Object.keys(_tr).forEach(function(k){ S['ton_' + k] = _tr[k]; }); } catch(e){}
   var timer = null, tick = 0, actx = null;
   var ACC = {
     pas:[['C','Le plus simple pour commencer'],['Am','Presque pareil, un doigt'],['F','Un peu plus de doigts'],['G7','Pour bien tourner']],
@@ -8828,9 +8830,21 @@ body{padding-top:34px;}
     var colW = (avail - 3 * 12) / 4;
     var z = Math.max(0.4, Math.min(1, (colW - 10) / 92));
     return '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin-bottom:14px;">' + noms.map(function(n){
-      var d = diag(n); return d ? '<div style="text-align:center;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(201,146,42,.25);border-radius:8px;padding:6px 0 2px;overflow:hidden;"><div style="font-weight:700;color:var(--orL);font-size:13px;">' + esc(n) + '</div><div style="zoom:' + z.toFixed(3) + ';">' + d + '</div></div>' : '';
+      var d = diag(n); return d ? '<div onclick="mfShDiagClic(\'' + n.replace(/'/g, "\\'") + '\',event)" style="cursor:pointer;text-align:center;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(201,146,42,.25);border-radius:8px;padding:6px 0 2px;overflow:hidden;"><div style="font-weight:700;color:var(--orL);font-size:13px;">' + esc(n) + '</div><div style="zoom:' + z.toFixed(3) + ';">' + d + '</div></div>' : '';
     }).join('') + '</div>';
   }
+  // Toucher un diagramme : on entend l'accord (4 cordes en arpège rapide) et il s'agrandit, comme dans la bibliothèque d'accords
+  window.mfShDiagClic = function(nom, ev){
+    try {
+      var acc = getAccordsEleveDict()[nom];
+      if (acc) {
+        var fr = [0, 0, 0, 0], base = [392.00, 261.63, 329.63, 440.00];
+        acc.pts.forEach(function(p){ fr[p[1]] = p[0]; });
+        fr.forEach(function(f, i){ setTimeout(function(){ try { jouerFreq(base[i] * Math.pow(2, f / 12)); } catch(e){} }, i * 70); });
+      }
+    } catch(e){}
+    try { afficherAccordPopup(nom, ev); } catch(e){}
+  };
   var NOTES12 = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
   var DECAL = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
   // Transpose un accord (écrit en dièses) vers la tonalité choisie : C→D = +2 tons (C→D, Am→Bm, F→G, G7→A7…)
@@ -8838,12 +8852,19 @@ body{padding-top:34px;}
     var m = String(nom).match(/^([A-G]#?)(.*)$/); if (!m) return nom;
     return NOTES12[(NOTES12.indexOf(m[1]) + (DECAL[c] || 0)) % 12] + m[2];
   }
+  function explicTon(cur, noms){
+    var n = DECAL[cur] || 0;
+    if (!n) return '<p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Tonalité de départ : les accords comme tu les as appris.</p>';
+    var e = Math.floor(n / 2), tons = e + (e > 1 ? ' tons' : ' ton') + (n % 2 ? ' et demi' : '');
+    var ex = noms.slice(0, 4).map(function(a){ return esc(a) + ' devient ' + esc(transpo(a, cur)); }).join(', ');
+    return '<p style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;">De C à ' + cur + ', chaque accord monte de ' + tons + ' (' + n + ' demi-tons) : ' + ex + '.</p>';
+  }
   // Boutons de tonalité au-dessus : un clic change sur place les diagrammes affichés dessous (pas de nouvelle fenêtre)
   function tonBtns(niv, cles, noms){
     var cur = S['ton_' + niv]; if (cles.indexOf(cur) < 0) cur = cles[0];
     return '<div class="sh-row" style="flex-wrap:wrap;margin-bottom:10px;">' + cles.map(function(c){
       return '<button class="sh-btn ' + (cur === c ? 'on' : '') + '" style="min-width:48px;" onclick="mfShTon(\'' + niv + '\',\'' + c + '\')">' + c + '</button>';
-    }).join('') + '</div><div class="sh-sec" style="margin-top:4px;">Tonalité de ' + cur + '</div>' + accDirect(noms.map(function(n){ return transpo(n, cur); }));
+    }).join('') + '</div><div class="sh-sec" style="margin-top:4px;">Tonalité de ' + cur + '</div>' + explicTon(cur, noms) + accDirect(noms.map(function(n){ return transpo(n, cur); }));
   }
   function accordsNiv(k){
     var h = '', tous = D_PAS.concat(D_NEW);
@@ -8858,7 +8879,11 @@ body{padding-top:34px;}
     }
     return h;
   }
-  window.mfShTon = function(niv, c){ S['ton_' + niv] = c; var y = window.scrollY; render(); window.scrollTo(0, y); };
+  window.mfShTon = function(niv, c){
+    S['ton_' + niv] = c;
+    try { var t = JSON.parse(localStorage.getItem('mf_test_ton') || '{}') || {}; t[niv] = c; localStorage.setItem('mf_test_ton', JSON.stringify(t)); } catch(e){}
+    var y = window.scrollY; render(); window.scrollTo(0, y);
+  };
   function liste(arr){ return '<ul class="sh-pts">' + arr.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
   // ── Chants choisis dans la bibliothèque pour chaque niveau (page de test : enregistrés sur cet appareil) ──
   var CLE_CHANTS = 'mf_test_chants_niveaux';
@@ -8908,7 +8933,10 @@ body{padding-top:34px;}
     var sauve = lireChants();
     return (N.ry || []).map(function(x, i){
       var k = 'r' + N.nom + i, o = !!S.ouv[k];
-      return '<div class="ap-bloc" onclick="mfShOuv(\'' + k + '\')"><div class="ap-i">🎶</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1]) + '</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
+      var total = x[2] || 3, ajoutes = 0;
+      for (var q = 1; q <= total; q++) { var idq = sauve[N.nom + '|' + x[0] + '|' + q]; if (idq && titreChant(idq)) ajoutes++; }
+      var compteur = /définir/.test(x[1]) ? '' : '<div style="font-size:13px;font-weight:700;margin-right:10px;color:' + (ajoutes >= total ? '#4caf50' : 'var(--orL)') + ';">' + ajoutes + '/' + total + '</div>';
+      return '<div class="ap-bloc" onclick="mfShOuv(\'' + k + '\')"><div class="ap-i">🎶</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1]) + '</div></div>' + compteur + '<div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
         + (o ? Array.apply(null,Array(x[2]||3)).map(function(_,n0){
             var n = n0 + 1, cle = N.nom + '|' + x[0] + '|' + n, id = sauve[cle], t = id ? titreChant(id) : null;
             if (t) return '<div class="sh-chant"><span class="pl" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">▶</span><span style="flex:1;cursor:pointer;" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">' + esc(t) + '</span><button class="sh-btn" style="min-height:30px;padding:2px 10px;" onclick="mfShChoisir(\'' + cle + '\')">Changer</button><button class="sh-btn" style="min-height:30px;padding:2px 10px;" onclick="mfShRetirer(\'' + cle + '\')">✕</button></div>';
