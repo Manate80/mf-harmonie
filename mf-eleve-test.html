@@ -9016,7 +9016,7 @@ body{padding-top:34px;}
     const maxFret = Math.max(acc.pts.reduce((m, p) => Math.max(m, p[0]), 0), accSuivant ? accSuivant.pts.reduce((m, p) => Math.max(m, p[0]), 0) : 0);
     const NF = Math.max(4, maxFret);
     // Même vue que les chansons : miroir = cases dans l'autre sens ; gaucher = accords du miroir gaucher (dictionnaire choisi plus haut)
-    const ordreFrettes = []; for (let f = NF - 1; f >= 0; f--) ordreFrettes.push(f); if (miroir) ordreFrettes.reverse();
+    const ordreFrettes = []; for (let f = NF - 1; f >= 0; f--) ordreFrettes.push(f); 
     const cW = 44, cH = 26, capW = 24, dotSz = 18; // manche allongé : large (horizontal) et étroit (vertical), réduit pour tenir sur l'écran
     // grille[corde][frette] = doigt (accord courant, base opaque)
     const grille = [0, 1, 2, 3].map(() => Array(NF).fill(null));
@@ -9040,7 +9040,7 @@ body{padding-top:34px;}
     h += '<div style="font-family:Georgia,serif;font-size:20px;font-weight:700;color:var(--orL);margin-right:14px;min-width:44px;text-align:center;">' + nomAccord + '</div>';
     h += '<div style="display:flex;flex-direction:column;">';
     for (let s = 0; s < 4; s++) {
-      h += '<div style="display:flex;align-items:center;position:relative;">';
+      h += '<div style="display:flex;align-items:center;position:relative;' + (miroir ? 'flex-direction:row-reverse;' : '') + '">';
       h += '<div style="width:16px;font-size:12px;color:#7a7060;font-family:Georgia,serif;font-weight:700;text-align:center;">' + CORDES_N_ELEVE[s] + '</div>';
       for (const f of ordreFrettes) {
         const pt = grille[s][f];
@@ -9074,7 +9074,7 @@ body{padding-top:34px;}
       h += '</div>';
     }
     // numéros de frettes sous la grille (décroissants vers le sillet, comme au jeu)
-    h += '<div style="display:flex;margin-left:16px;">';
+    h += '<div style="display:flex;' + (miroir ? 'flex-direction:row-reverse;margin-right:16px;' : 'margin-left:16px;') + '">';
     for (const f of ordreFrettes) h += '<div style="width:' + cW + 'px;text-align:center;font-size:10px;color:var(--muted);">' + (f + 1) + '</div>';
     h += '</div>';
     h += '</div></div></div>';
@@ -9127,8 +9127,9 @@ body{padding-top:34px;}
     if (!document.getElementById('pl-stage')) { PL.on = false; return; }
     if (PL.k < 0) {
       plBeat(PL.k); PL.k++;
-      if (PL.k === 0) PL.t0 = performance.now() + 1000;   // le métronome démarre à la fin du compte à rebours, directement sur le temps 1
-      PL.timer = setTimeout(plTick, 1000);
+      var msC = 60000 / plBpm();   // le compte à rebours suit le BPM : un temps = un temps du métronome
+      if (PL.k === 0) PL.t0 = performance.now() + msC;   // le métronome démarre à la fin du compte à rebours, directement sur le temps 1
+      PL.timer = setTimeout(plTick, msC);
       return;
     }
     var ms = 60000 / plBpm();
