@@ -6529,7 +6529,7 @@ function copierTexteNotif(txt){
 function marquerNotifLue(idx){
   const notifs=JSON.parse(localStorage.getItem('mfhi5_notifs')||'[]');
   const pending=notifs.filter(n=>!n.lu);
-  if(pending[idx]){const t=pending[idx];const ri=notifs.indexOf(t);if(ri>-1){notifs[ri].lu=true;localStorage.setItem('mfhi5_notifs',JSON.stringify(notifs));}}
+  if(pending[idx]){const t=pending[idx];const ri=notifs.indexOf(t);if(ri>-1){notifs[ri].lu=true;localStorage.setItem('mfhi5_notifs',JSON.stringify(notifs));if(notifs[ri].docId&&window.marquerNotifLueFirestore)window.marquerNotifLueFirestore(notifs[ri].docId);}}
   renderNotifs();renderDashboard();
 }
 function validerInscription(identifiant,idx){
@@ -17127,6 +17127,15 @@ window.saveChansonFirestore=async function(chanson){try{if(!window.mfAuthPret) a
   var verif=null;try{verif=await getDocFromServer(doc(db,'chansons',String(chanson.id)));}catch(e2){verif=null;}
   if(verif&&!verif.exists()){throw new Error('chant absent de Firestore après envoi');}
   }catch(e){console.error('saveChansonFirestore ÉCHEC :',e);var m=(e.code==='permission-denied'?'⛔ Session admin perdue — reconnecte-toi (chanson NON enregistrée sur Firebase, formulaire conservé)':'⛔ Chanson NON enregistrée sur Firebase : '+(e.code||e.message));if(typeof toast==='function')toast(m);else alert(m);throw e;}};
+// Notification marquée « lue » sur le serveur : elle ne revient plus sur les autres appareils / navigateurs
+window.marquerNotifLueFirestore=async function(docId){
+  if(!docId) return false;
+  try{
+    if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);
+    await setDoc(doc(db,'notifications',String(docId)),{lu:true,luAt:serverTimestamp()},{merge:true});
+    return true;
+  }catch(e){ console.warn('Notification non marquée lue sur le serveur:',e); return false; }
+};
 window.deleteChansonFirestore=async function(id){
   try{
     const {deleteDoc:dd}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
@@ -17337,7 +17346,7 @@ window.saveNotifFirestore=async function(notif){
           const vus = diagsVus(); const limite = Date.now() - 48*3600*1000;
           snap.forEach(dc=>{
             const d = dc.data();
-            if(d.type !== 'diagnostic' || (d.cible && d.cible !== 'admin')) return;
+            if(d.type !== 'diagnostic' || d.lu === true || (d.cible && d.cible !== 'admin')) return;
             const ms = (d.createdAt && d.createdAt.toMillis) ? d.createdAt.toMillis() : 0;
             if(ms < limite || vus.indexOf(dc.id) >= 0) return;
             diagVu(dc.id);
@@ -17349,6 +17358,7 @@ window.saveNotifFirestore=async function(notif){
           if(chg.type === 'added'){
             const d = chg.doc.data();
             if(d.cible && d.cible !== 'admin') return;   // notifications destinées à un prof ou un élève : pas d'alarme chez l'admin
+            if(d.lu === true) return;                     // déjà marquée « lue » (sur un autre appareil)
             if(d.type === 'diagnostic') diagVu(chg.doc.id);
             window.ocAlerteAdmin('🔔 ' + (d.titre || 'Nouvelle confirmation'), d.message || d.texte || '', 'alerte', chg.doc.id);
           }
