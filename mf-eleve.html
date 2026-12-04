@@ -5723,7 +5723,7 @@ function _imprimerAvecChoixPlace(c, cid, trad, mode, facteur, align, opts, raiso
   // Même règles pour tous les chants : on essaie chaque mise en page et on garde celle qui donne les paroles les plus grandes.
   // Si l'écart est faible (< 3 %), on garde la première de la liste.
   const libre = (mode === 'auto' || mode === '1'), pl = opts.place || 'auto';
-  const eCote = { place: 'cote', mode: libre ? '1' : mode };
+  const eCote = { place: 'cote', mode: '1' }; // Sur le côté : toujours 1 colonne de paroles, quel que soit le réglage « lignes » enregistré
   const eDessous = libre ? [{ place: 'dessous', mode: '2' }, { place: 'dessous', mode: '3' }] : [{ place: 'dessous', mode: mode }];
   const essais = !mesurable ? [] : pl === 'cote' ? [eCote] : pl === 'dessous' ? eDessous : pl === 'auto' ? [eCote].concat(eDessous) : [];
   if (essais.length < 2) {
@@ -5800,7 +5800,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   // « Sous la chanson » = paroles toujours en 2 lignes côte à côte, traduction sous chaque colonne (2 colonnes automatiques si la chanson est longue)
   if (opts.place === 'dessous' && (mode === 'auto' || mode === '1')) mode = '2';
   // « Sur le côté » : une seule colonne de paroles, pour que chaque traduction reste en face de sa ligne
-  if (opts.place === 'cote' && opts.aligneLigne && mode === 'auto') mode = '1';
+  if (opts.place === 'cote' && !opts.basique) mode = '1'; // Sur le côté : toujours 1 colonne de paroles (même si « 2 lignes » ou « 3 lignes » est enregistré pour ce chant)
   const esc = t => String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const demi = (typeof _htmlTransposeState !== 'undefined' && _htmlTransposeState[c.id]) || 0; // tonalité choisie à l'écran
   const htmlTr = transposerHTMLAccords(((!opts.basique && c.svgImpression) ? c.svgImpression : c.svg).trim(), demi);
