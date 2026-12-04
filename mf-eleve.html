@@ -1410,10 +1410,8 @@ window.syncChansonsFirestore = async function() {
       const lcDate = local.updatedAt ? (local.updatedAt.seconds || 0) : 0;
       return fsDate >= lcDate ? fc : local;
     });
-    // Ajouter les chansons locales absentes de Firestore (créées offline)
-    localChansons.forEach(lc => {
-      if (!merged.find(m => String(m.id) === String(lc.id))) merged.push(lc);
-    });
+    // Une chanson supprimée dans l'admin (absente de Firestore alors que Firestore répond) doit aussi disparaître de ce téléphone :
+    // l'élève ne crée jamais de chanson lui-même, donc on ne garde plus les copies locales orphelines.
     mfEnregistrerChansons(merged);
     return true;
   } catch(e) {
