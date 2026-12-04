@@ -9485,10 +9485,10 @@ function _mfCouleurSection(nom) {
   const n = String(nom || '').toLowerCase();
   if (/refrain/.test(n) && !/pr[eé]-?refrain/.test(n)) return '#FF0000';
   if (/pont/.test(n)) return '#00B050';
-  if (/final|outro/.test(n)) return '#0070C0';
+  if (/final|outro|ending/.test(n)) return '#0070C0';
   return '#000000';
 }
-const _MF_RE_ENTETE = /^(intro\w*|coupl\w*|pr[eé]-?refrain\w*|refrain\w*|pont\w*|final\w*|solo|instrumental\w*|outro|speech|parl\w*)\s*\d*\s*:?$/i;
+const _MF_RE_ENTETE = /^(intro\w*|coupl\w*|pr[eé]-?refrain\w*|refrain\w*|pont\w*|final\w*|solo|instrumental\w*|outro|speech|parl\w*|break|ending)\s*\d*\s*(\([^)]*\))?\s*:?$/i;
 function _mfEstEntete(l) { return _MF_RE_ENTETE.test(String(l || '').trim()) && String(l).trim().length < 30; }
 // Texte « • original : traduction » ou « original => traduction » → [{nom, lignes:[{o,t}]}]
 function _mfParseLignes(txt) {
