@@ -1534,6 +1534,9 @@ function construireBlocsParoles(mode){
       }
       html += '<div class="ligne" style="color:'+COULEURS_SECTION[bloc.type]+';">';
       var masquerDebut = {}, masquerFin = {}, etatVoix = {c:null};
+      // Lignes sans accord (voix seule) ou sans texte (accords seuls) : on ne réserve pas la rangée vide, pour un espacement régulier
+      var ligneAvecAccord = segs.some(function(sg){ return !!(sg.chord||'').trim(); });
+      var ligneAvecTexte = segs.some(function(sg){ return /[^\s\u00a0\u200b.]/.test(sg.texte||''); });
       segs.forEach(function(s, idxSeg){
         if(/^\(.+\)$/.test(s.chord||'')){
           masquerDebut[idxSeg] = true;
@@ -1568,7 +1571,10 @@ function construireBlocsParoles(mode){
           if(p2.length) p2[p2.length-1] = '';
           texteAffichage = p2.join('');
         }
-        html += '<span class="seg"><span class="ch"'+chOnclick+chStyle+'>'+chordAff+'</span><span class="tx">'+colorerVoix(texteAffichage, etatVoix)+'</span></span>';
+        var chCache = ligneAvecAccord ? '' : ' style="display:none;"';
+        if(ligneAvecAccord) chCache = chStyle;
+        var txCache = ligneAvecTexte ? '' : ' style="display:none;"';
+        html += '<span class="seg"><span class="ch"'+chOnclick+chCache+'>'+chordAff+'</span><span class="tx"'+txCache+'>'+colorerVoix(texteAffichage, etatVoix)+'</span></span>';
       });
       html += '</div>';
     });
