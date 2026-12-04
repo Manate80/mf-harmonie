@@ -1576,7 +1576,7 @@ function construireBlocsParoles(mode){
         }
         var chCache = ligneAvecAccord ? '' : ' style="display:none;"';
         if(ligneAvecAccord) chCache = chStyle;
-        var txCache = ligneAvecTexte ? '' : ' style="display:inline-block;height:0;overflow:hidden;"'; // largeur conservée (espaces entre accords), hauteur nulle
+        var txCache = ligneAvecTexte ? '' : ' style="display:inline-block;height:0;min-height:0;overflow:hidden;"'; // largeur conservée (espaces entre accords), hauteur nulle
         html += '<span class="seg"><span class="ch"'+chOnclick+chCache+'>'+chordAff+'</span><span class="tx"'+txCache+'>'+colorerVoix(texteAffichage, etatVoix)+'</span></span>';
       });
       html += '</div>';
