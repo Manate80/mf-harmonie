@@ -1560,8 +1560,8 @@ function construireBlocsParoles(mode){
           }
           var _precParen = idxSeg > 0 && /^\(.+\)$/.test(segs[idxSeg-1].chord||'');
           // Deux accords entre parenthèses à la suite, ex. [(G7)] puis [(C)] : le second marque l'Ending (bleu Ending)
-          if(_precParen) typeDetecte = 'finale';
           chStyle = ' style="color:'+(COULEURS_SECTION[typeDetecte]||COULEURS_SECTION.couplet)+';"';
+          if(_precParen) chStyle = ' style="color:'+COULEURS_VOIX.hommes+';"'; // même bleu vif que les voix d\'hommes
         }
         var texteAffichage = texteAff;
         if(masquerDebut[idxSeg]){
@@ -1576,7 +1576,7 @@ function construireBlocsParoles(mode){
         }
         var chCache = ligneAvecAccord ? '' : ' style="display:none;"';
         if(ligneAvecAccord) chCache = chStyle;
-        var txCache = ligneAvecTexte ? '' : ' style="display:none;"';
+        var txCache = ligneAvecTexte ? '' : ' style="display:inline-block;height:0;overflow:hidden;"'; // largeur conservée (espaces entre accords), hauteur nulle
         html += '<span class="seg"><span class="ch"'+chOnclick+chCache+'>'+chordAff+'</span><span class="tx"'+txCache+'>'+colorerVoix(texteAffichage, etatVoix)+'</span></span>';
       });
       html += '</div>';
