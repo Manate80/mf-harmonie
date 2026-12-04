@@ -394,6 +394,7 @@ var SECTION_PATTERNS = [
   {re:/finale?/i, type:'finale'},
   {re:/\bending\b|\boutro\b/i, type:'finale'},
   {re:/\bintro/i, type:'intro'},
+  {re:/^\s*break\s*\d*\s*$/i, type:'intro'},
   {re:/\bsolo\b/i, type:'solo'},
   {re:/couplet/i, type:'couplet'}
 ];
@@ -681,10 +682,12 @@ function _normaliserLabelStructure(s){
     .replace(/^\d+\s*[.).\-]?\s*/, '').replace(/[^a-z0-9]/g,'');
 }
 var _RE_TOKEN_ACCORD = /^[A-G](#|b)?(maj|min|dim|aug|sus|add)?\d{0,2}(m)?\d{0,2}$/i;
+// Mesure de silence (break, arrêt) : un point seul = une mesure sans accord (ex: ". - ." = 2 mesures de silence)
+var _RE_MESURE_SILENCE = /^\.$/;
 function _ressembleAAccords(ligne){
   var tokens = ligne.split(/[\-\/|]/).map(function(t){ return t.trim(); }).filter(Boolean);
   if(!tokens.length) return false;
-  return tokens.every(function(t){ return _RE_TOKEN_ACCORD.test(t.replace(/^\(([^)]+)\)$/, '$1')); });
+  return tokens.every(function(t){ return _RE_MESURE_SILENCE.test(t) || _RE_TOKEN_ACCORD.test(t.replace(/^\(([^)]+)\)$/, '$1')); });
 }
 function parserStructureAccordsParEtape(texte, tempsParMesure){
   tempsParMesure = tempsParMesure || 4;
@@ -720,6 +723,7 @@ function parserStructureAccordsParEtape(texte, tempsParMesure){
         var mesuresIci = [];
         g.split('-').map(function(m){ return m.trim(); }).filter(Boolean).forEach(function(m){
           m = m.replace(/^\(([^)]+)\)$/, '$1');
+          if(_RE_MESURE_SILENCE.test(m)) m = '';
           if(m.indexOf('/') !== -1){
             // "/" = toujours une demi-mesure fixe (ex: 2 temps en 4 temps), jamais une fraction qui
             // rétrécit selon le nombre de morceaux. "C / Am / Dm / G7" en 4 temps = 4×2 temps = 8
@@ -2236,7 +2240,7 @@ function parserLexiqueLibre(texte){
   var courant = null;
   var reEntree = /^\s*[\*\-•●▪→]?\s*([A-Za-zÀ-ÿĀ-ſ''ʻ0-9][^:–—]{0,40}?)\s*[:–—]\s*(.+)$/;
   var reNumerotee = /^\s*\d+\.\s/;
-  var reSection = /^\s*(couplet|refrain|pré.?refrain|pont|finale?|ending|outro)\s*\d*\s*$/i;
+  var reSection = /^\s*(couplet|refrain|pré.?refrain|pont|finale?|ending|outro|break)\s*\d*\s*$/i;
   var reMeta = /^\s*[\*\-•●▪→]?\s*(ligne\s*\d+|traduction|analyse\s*mot\s*[àa]\s*mot)\s*:/i;
   lignes.forEach(function(ligneOrig){
     var ligne = ligneOrig.trim();
