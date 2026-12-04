@@ -1558,6 +1558,9 @@ function construireBlocsParoles(mode){
           if(typeDetecte === 'couplet' && !/couplet/i.test(motAvant+motApres)){
             typeDetecte = detecterTypeSection((motAvant + ' ' + motApres).trim());
           }
+          var _precParen = idxSeg > 0 && /^\(.+\)$/.test(segs[idxSeg-1].chord||'');
+          // Deux accords entre parenthèses à la suite, ex. [(G7)] puis [(C)] : le second marque l'Ending (bleu Ending)
+          if(_precParen) typeDetecte = 'finale';
           chStyle = ' style="color:'+(COULEURS_SECTION[typeDetecte]||COULEURS_SECTION.couplet)+';"';
         }
         var texteAffichage = texteAff;
