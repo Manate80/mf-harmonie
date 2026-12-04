@@ -1736,9 +1736,9 @@ function construireResumeAvecCouleur(texte){
     if(_estLigneMeta(ligne)) return;
     if(estEnteteSection(ligne)){
       couleur = COULEURS_SECTION[detecterTypeSection(ligne)] || COULEURS_SECTION.couplet;
-      html += '<p style="color:'+couleur+';font-weight:700;margin-top:10px;">'+ligne+'</p>';
+      html += '<p style="color:'+couleur+';font-weight:700;margin-top:22px;">'+ligne+'</p>';
     } else {
-      html += '<p style="color:'+couleur+';margin:0 0 6px;">'+ligne+'</p>';
+      html += '<p style="color:'+couleur+';margin:0 0 6px;">'+colorerVoix(ligne, {c:null})+'</p>';
     }
   });
   return html;
@@ -1762,7 +1762,7 @@ function construireTraductionLignesHTML(texte){
     if(_estLigneMeta(ligne)) return; // phrase d'intro/instruction — jamais une parole ni une traduction
     if(estEnteteSection(ligneOrig)){
       if(blocCourant) viderAttente();
-      blocCourant = { type: detecterTypeSection(ligneOrig), paires: [] };
+      blocCourant = { type: detecterTypeSection(ligneOrig), titre: ligneOrig, paires: [] };
       blocs.push(blocCourant);
       return;
     }
@@ -1782,10 +1782,17 @@ function construireTraductionLignesHTML(texte){
   if(blocCourant) viderAttente();
 
   var html = '<div style="margin-top:18px;"><div class="trad-lbl">Traduction ligne par ligne</div>';
-  blocs.forEach(function(bloc){
+  blocs.forEach(function(bloc, idx){
     var couleur = COULEURS_SECTION[bloc.type] || COULEURS_SECTION.couplet;
+    // Espace bien visible entre deux sections + titre de la section (couplet 1, couplet 2, refrain…)
+    if(bloc.titre){
+      html += '<div style="margin:'+(idx===0?'0':'28px')+' 0 8px;padding-top:'+(idx===0?'0':'10px')+';'+(idx===0?'':'border-top:1px dashed rgba(255,255,255,.18);')+'color:'+couleur+';font-weight:700;font-size:12px;letter-spacing:1px;text-transform:uppercase;">'+bloc.titre+'</div>';
+    } else if(idx>0){
+      html += '<div style="height:28px;"></div>';
+    }
     bloc.paires.forEach(function(p){
-      html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+p.orig+'</span><br><span class="a">-> '+p.trad+'</span></div>';
+      // Les voix s'appliquent aussi à la traduction : (hommes) bleu souligné, {femmes} rose, *mixte* vert
+      html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+colorerVoix(p.orig, {c:null})+'</span><br><span class="a">-> '+colorerVoix(p.trad, {c:null})+'</span></div>';
     });
   });
   html += '</div>';
