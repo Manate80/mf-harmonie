@@ -418,6 +418,10 @@ function colorerVoix(txt, st){
   vider();
   return out;
 }
+// Pour la traduction : « (?) » (mot incertain) n'est jamais une voix d'hommes, il reste de la couleur normale.
+function colorerVoixTrad(txt){
+  return colorerVoix(String(txt||'').replace(/\(\?\)/g,'\u0001'), {c:null}).replace(/\u0001/g,'(?)');
+}
 var COULEURS_SECTION = {
   couplet:'#F5F0E8', prerefrain:'#C9A24A', refrain:'#B06A63', pont:'#7A9B7E', finale:'#6E92AC', intro:'#7a7060', solo:'#7a7060'
 };
@@ -1738,7 +1742,7 @@ function construireResumeAvecCouleur(texte){
       couleur = COULEURS_SECTION[detecterTypeSection(ligne)] || COULEURS_SECTION.couplet;
       html += '<p style="color:'+couleur+';font-weight:700;margin-top:22px;">'+ligne+'</p>';
     } else {
-      html += '<p style="color:'+couleur+';margin:0 0 6px;">'+colorerVoix(ligne, {c:null})+'</p>';
+      html += '<p style="color:'+couleur+';margin:0 0 6px;">'+colorerVoixTrad(ligne)+'</p>';
     }
   });
   return html;
@@ -1792,7 +1796,7 @@ function construireTraductionLignesHTML(texte){
     }
     bloc.paires.forEach(function(p){
       // Les voix s'appliquent aussi à la traduction : (hommes) bleu souligné, {femmes} rose, *mixte* vert
-      html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+colorerVoix(p.orig, {c:null})+'</span><br><span class="a">-> '+colorerVoix(p.trad, {c:null})+'</span></div>';
+      html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+colorerVoixTrad(p.orig)+'</span><br><span class="a">-> '+colorerVoixTrad(p.trad)+'</span></div>';
     });
   });
   html += '</div>';
