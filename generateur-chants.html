@@ -1561,7 +1561,7 @@ function construireBlocsParoles(mode){
           var _precParen = idxSeg > 0 && /^\(.+\)$/.test(segs[idxSeg-1].chord||'');
           // Deux accords entre parenthèses à la suite, ex. [(G7)] puis [(C)] : le second marque l'Ending (bleu Ending)
           chStyle = ' style="color:'+(COULEURS_SECTION[typeDetecte]||COULEURS_SECTION.couplet)+';"';
-          if(_precParen) chStyle = ' style="color:'+COULEURS_VOIX.hommes+';"'; // même bleu vif que les voix d\'hommes
+          if(_precParen) chStyle = ' style="color:'+COULEURS_SECTION.finale+';"'; // couleur de l\'Ending
         }
         var texteAffichage = texteAff;
         if(masquerDebut[idxSeg]){
