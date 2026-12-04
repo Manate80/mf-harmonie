@@ -9830,7 +9830,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     const d = iframe.contentDocument, w = iframe.contentWindow;
     // Texte clair (fiche sombre à l'écran) → noir pour l'impression ; les autres couleurs (refrain rouge…) sont conservées
     // Couleurs du modèle PDF : Couplet noir, Pont vert vif, Refrain rouge vif, Finale bleu vif (toute autre teinte → noir)
-    d.querySelectorAll('.mfp-left *').forEach(el => { const v = _couleurPalettePrint(w.getComputedStyle(el).color); if (v) el.style.setProperty('color', v, 'important'); });
+    // Voix (hommes / femmes / mixte) : couleur propre + soulignement, jamais ramenées aux 4 couleurs de section
+    const _CP_VOIX = { 'voix-hommes': '#0088D1', 'voix-femmes': '#D6317F', 'voix-mixte': '#00A040' };
+    d.querySelectorAll('.mfp-left *').forEach(el => { const cv = Object.keys(_CP_VOIX).find(k => el.classList && el.classList.contains(k)); if (cv) { el.style.setProperty('color', _CP_VOIX[cv], 'important'); el.style.setProperty('text-decoration', 'underline', 'important'); return; } const v = _couleurPalettePrint(w.getComputedStyle(el).color); if (v) el.style.setProperty('color', v, 'important'); });
     // Accords en noir dans toutes les sections (seules les paroles gardent leur couleur)
     // Exception : les accords entre parenthèses, en fin de ligne, gardent la couleur de leur section (ils renvoient vers le couplet, le refrain…)
     d.querySelectorAll('.mfp-left .ch, .mfp-left .accord, .mfp-left .chb').forEach(el => {
