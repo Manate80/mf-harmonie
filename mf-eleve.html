@@ -125,7 +125,7 @@ html,body{height:100%;background:var(--bg);color:var(--blanc);font-family:'Segoe
 .fullscreen-header.visible{transform:translateY(0);opacity:1;pointer-events:auto;}
 .fullscreen-titre{font-family:Georgia,serif;font-size:13px;color:var(--orL);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;}
 .fullscreen-close{background:#e74c3c;border:1px solid #ff8a7a;color:#fff;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;border-radius:6px;font-family:inherit;white-space:nowrap;flex-shrink:0;}
-.fullscreen-content{padding:20px 16px 40px;}
+.fullscreen-content{padding:0;}
 .fullscreen-content .paroles-text{font-size:clamp(15px,4vw,20px);line-height:2.2;}
 .fullscreen-content .trad-text{font-size:clamp(14px,3.5vw,18px);line-height:2.0;}
 .fullscreen-content .acc-btn{font-size:clamp(16px,4vw,22px);padding:12px 20px;}
@@ -5128,6 +5128,9 @@ function _basiqueEnC(html) {
   return { html: demi ? transposerHTMLAccords(html, demi) : html, demi:demi, ok:true, cle:cle };
 }
 function _basiqueMasquerTitres(html) {
+  return String(html || ''); // titres Couplet/Refrain/Pont désormais visibles, comme dans le Starter
+}
+function _basiqueMasquerTitresANCIEN(html) {
   const script = '<script>(function(){function go(){var re=/^(couplet|pr[eé]-?refrain|refrain|pont)\\s*\\d*\\s*:?$/i;document.querySelectorAll("body *").forEach(function(e){if(e.children.length===0&&re.test((e.textContent||"").trim()))e.style.display="none";});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();})();<\/script>';
   return html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
 }
@@ -6003,7 +6006,7 @@ function ouvrirPleinEcran(chansonId, champ) {
   const content = document.getElementById('fs-content');
   if (!overlay || !content) return;
   titre.textContent = (c.titre || 'Chanson') + (c.auteur ? ' — ' + c.auteur : '');
-  let html = '<div style="max-width:680px;margin:0 auto;">';
+  let html = '<div style="max-width:none;margin:0;">';
   let source = champ === 'svgBasique' ? c.svgBasique : (champ === 'svgImmersion' ? c.svgImmersion : c.svg);
   // Reprend la transposition actuellement affichée à l'écran (Starter uniquement), comme l'admin —
   // au lieu de repartir de la tonalité d'origine.
@@ -6022,7 +6025,7 @@ function ouvrirPleinEcran(chansonId, champ) {
       // Doc complet en iframe (script + #popup/#fond-popup/#pe conservés → popups fonctionnels).
       // Le wrapper #fs-zone-paroles garde le zoom (transform:scale) opérationnel.
       html += '<div id="fs-zone-paroles" style="transform-origin:top left;width:100%;">' +
-        '<iframe id="fs-iframe-fiche" srcdoc="' + s.replace(/"/g,'&quot;') + '" sandbox="allow-scripts allow-same-origin" style="width:100%;height:97vh;border:none;background:#fff;border-radius:4px;"></iframe></div>';
+        '<iframe id="fs-iframe-fiche" srcdoc="' + s.replace(/"/g,'&quot;') + '" sandbox="allow-scripts allow-same-origin" style="width:100%;height:97vh;border:none;background:#0a0a0a;border-radius:0;"></iframe></div>';
     } else if (s.startsWith('<svg') || s.startsWith('<')) {
       html += '<div style="overflow-x:auto;">' + s + '</div>';
     }

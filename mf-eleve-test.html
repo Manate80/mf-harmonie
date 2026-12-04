@@ -5142,6 +5142,9 @@ function _basiqueEnC(html) {
   return { html: demi ? transposerHTMLAccords(html, demi) : html, demi:demi, ok:true, cle:cle };
 }
 function _basiqueMasquerTitres(html) {
+  return String(html || ''); // titres Couplet/Refrain/Pont désormais visibles, comme dans le Starter
+}
+function _basiqueMasquerTitresANCIEN(html) {
   const script = '<script>(function(){function go(){var re=/^(couplet|pr[eé]-?refrain|refrain|pont)\\s*\\d*\\s*:?$/i;document.querySelectorAll("body *").forEach(function(e){if(e.children.length===0&&re.test((e.textContent||"").trim()))e.style.display="none";});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();})();<\/script>';
   return html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
 }
