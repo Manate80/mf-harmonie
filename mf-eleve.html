@@ -5791,6 +5791,27 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   opts.json = false; opts.cols3 = false;
   _extraireTraductionImmersion(c.svgImmersion, c.titre, function(trad, raison) { _imprimerAvecChoixPlace(c, cid, trad, mode, taille / 100, align, opts, (ch ? 'pas de traduction ligne par ligne dans le JSON — ' : 'pas de source JSON — ') + (raison || '')); });
 }
+// Traduction imprimée : les voix suivent le même code que les paroles — (hommes) bleu, {femmes} rose, *mixte* vert, soulignés ; « (?) » reste en couleur normale.
+function _mfTradVoixHtml(txt) {
+  const E = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+  const COL = { hommes: '#0088D1', femmes: '#D6317F', mixte: '#00A040' };
+  const s = String(txt == null ? '' : txt).replace(/\(\?\)/g, '\u0001');
+  let out = '', run = '', runN = null, st = null;
+  const vider = () => { if (run) { out += runN ? '<span style="color:' + COL[runN] + ';text-decoration:underline;">' + run + '</span>' : run; run = ''; } };
+  for (const ch of s) {
+    let vis = E[ch] || ch, fin = false;
+    if (ch === '(' && !st) st = 'hommes';
+    else if (ch === '{' && !st) { st = 'femmes'; vis = ''; }
+    else if (ch === '*') { if (st === 'mixte') { vis = ''; fin = true; } else if (!st) { st = 'mixte'; vis = ''; } }
+    if (st !== runN) { vider(); runN = st; }
+    if (ch === ')' && st === 'hommes') fin = true;
+    if (ch === '}' && st === 'femmes') { vis = ''; fin = true; }
+    run += (ch === '\u0001') ? '(?)' : vis;
+    if (fin) { vider(); st = null; runN = null; }
+  }
+  vider();
+  return out;
+}
 function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, decalAccords, avecTrad, raisonTrad, opts) {
   opts = opts || {};
   mode = mode || 'auto'; facteurTaille = facteurTaille || 1; decalAccords = decalAccords || 0;
@@ -5825,7 +5846,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const _sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
   const colL = l => l.json ? l.col : (_couleurPalettePrint(l.col) || '#000');
-  const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>'; }).join('') + '</div>'; };
+  const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + (_mfAffichageNeuf() ? _mfTradVoixHtml(l.t) : esc(l.t)) + '</div>'; }).join('') + '</div>'; };
   const cols3 = !!(opts.cols3 && trad && trad.length);
   const nbTrad = trad ? trad.length : 0;
   const dessous2 = !!(trad && nbTrad && !cols3 && opts.place === 'dessous2');
@@ -5837,7 +5858,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   if (dessous) {
     const corps = arr => { let precSec = null; return arr.map(l => {
       const nouv = precSec !== null && l.sec !== precSec; precSec = l.sec;
-      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>';
+      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" style="color:' + colL(l) + '">' + (_mfAffichageNeuf() ? _mfTradVoixHtml(l.t) : esc(l.t)) + '</div>';
     }).join(''); };
     if (dessous2) {
       // 2 colonnes : couplets + pont à gauche, refrain + finale à droite (même répartition que les paroles)
