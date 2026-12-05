@@ -1349,6 +1349,12 @@ window.battementSessionFirestore = async function(identifiant, sessionId) {
   } catch(e) { console.warn('battementSessionFirestore:', e); }
 };
 // Envoi d'un travail (audio/vidéo) de l'élève vers Firebase Storage
+// Adresse d'une piste depuis son chemin Storage (le JSON public ne contient plus de liens avec jeton)
+window.mfUrlDepuisChemin = async function(chemin) {
+  if (window.mfAttendreAuth) { try { await window.mfAttendreAuth(); } catch(e) {} }
+  const m = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js");
+  return await m.getDownloadURL(m.ref(m.getStorage(app), chemin));
+};
 window.uploaderTravailStorage = async function(identifiant, file, onProgress) {
   if (window.mfAttendreAuth) { try { await window.mfAttendreAuth(); } catch(e) {} }
   const m = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js");
@@ -2055,7 +2061,7 @@ function chargerTonalitesPistes() {
     let fini = false;
     const clore = (etat, valeur) => { if (fini) return valeur; fini = true; _tonalitesEtat = etat; return valeur; };
     _tonalitesPromise = Promise.race([
-      fetch('./tonalites-pistes.json?v=2').then(r => {
+      fetch('./tonalites-chemins.json?v=1').then(r => {
         if (!r.ok) return clore({ json: 'introuvable (erreur ' + r.status + ')', entrees: 0, chansons: 0 }, {});
         return Promise.resolve(r.json()).then(j => clore({
           json: 'chargé',
@@ -2374,10 +2380,21 @@ async function consoleAudioInit(uid, suffix, c) {
     const t = p.url ? _tonTrouverEntree(_mapTon, c, p) : null;
     st.tonDiag[idx] = { nom: p.nom, fichier: p.url ? (_tonNomFichierUrl(p.url) || '(adresse non reconnue)') : '(sans adresse)', via: t ? t.via : null };
     if (t) {
-      st.notesUrls[idx] = t.e.notes;
+      st.notesUrls[idx] = t.e.notes; // chemins « chemin:… » résolus juste après
       if (!st.modeNotes) { st.modeNotes = true; st.cleIdx = _tonIdxDepuisNom(t.e.cle); }
     }
   });
+  // Les adresses ne sont plus dans le JSON public : on les demande à Firebase (en parallèle, une fois par piste)
+  await Promise.all(Object.keys(st.notesUrls).map(async i => {
+    const src = st.notesUrls[i], out = {};
+    await Promise.all(Object.keys(src).map(async k => {
+      const v = src[k];
+      if (typeof v === 'string' && v.indexOf('chemin:') === 0) {
+        try { out[k] = await window.mfUrlDepuisChemin(v.slice(7)); } catch (e) { console.warn('Piste ' + k + ' introuvable:', e); }
+      } else out[k] = v;
+    }));
+    st.notesUrls[i] = out;
+  }));
   if (st.modeNotes) st.transpo = Math.max(-5, Math.min(6, st.transpo));
 
   pistesData.forEach((p, idx) => {

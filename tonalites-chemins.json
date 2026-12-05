@@ -1,0 +1,246 @@
+{
+ "Apepe_bass_mixed.m4a": {
+  "cle": "F",
+  "notes": {
+   "Ad": "chemin:Hula/Apepe/Audio/Apepe_basse_Ad.m4a",
+   "B": "chemin:Hula/Apepe/Audio/Apepe_basse_B.m4a",
+   "C": "chemin:Hula/Apepe/Audio/Apepe_basse_C.m4a",
+   "Cd": "chemin:Hula/Apepe/Audio/Apepe_basse_Cd.m4a",
+   "D": "chemin:Hula/Apepe/Audio/Apepe_basse_D.m4a",
+   "Dd": "chemin:Hula/Apepe/Audio/Apepe_basse_Dd.m4a",
+   "E": "chemin:Hula/Apepe/Audio/Apepe_basse_E.m4a",
+   "F": "chemin:Hula/Apepe/Audio/Apepe_basse_F.m4a",
+   "Fd": "chemin:Hula/Apepe/Audio/Apepe_basse_Fd.m4a",
+   "G": "chemin:Hula/Apepe/Audio/Apepe_basse_G.m4a",
+   "Gd": "chemin:Hula/Apepe/Audio/Apepe_basse_Gd.m4a",
+   "A": "chemin:Hula/Apepe/Audio/Apepe_basse_A.m4a"
+  }
+ },
+ "Apepe_guitars_mixed.m4a": {
+  "cle": "F",
+  "notes": {
+   "A": "chemin:Hula/Apepe/Audio/Apepe_guitare_A.m4a",
+   "Ad": "chemin:Hula/Apepe/Audio/Apepe_guitare_Ad.m4a",
+   "B": "chemin:Hula/Apepe/Audio/Apepe_guitare_B.m4a",
+   "C": "chemin:Hula/Apepe/Audio/Apepe_guitare_C.m4a",
+   "Cd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Cd.m4a",
+   "D": "chemin:Hula/Apepe/Audio/Apepe_guitare_D.m4a",
+   "Dd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Dd.m4a",
+   "E": "chemin:Hula/Apepe/Audio/Apepe_guitare_E.m4a",
+   "F": "chemin:Hula/Apepe/Audio/Apepe_guitare_F.m4a",
+   "Fd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Fd.m4a",
+   "G": "chemin:Hula/Apepe/Audio/Apepe_guitare_G.m4a",
+   "Gd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Gd.m4a"
+  }
+ },
+ "Apepe_vocals_mixed.m4a": {
+  "cle": "F",
+  "notes": {
+   "A": "chemin:Hula/Apepe/Audio/Apepe_voix_A.m4a",
+   "Ad": "chemin:Hula/Apepe/Audio/Apepe_voix_Ad.m4a",
+   "B": "chemin:Hula/Apepe/Audio/Apepe_voix_B.m4a",
+   "C": "chemin:Hula/Apepe/Audio/Apepe_voix_C.m4a",
+   "Cd": "chemin:Hula/Apepe/Audio/Apepe_voix_Cd.m4a",
+   "D": "chemin:Hula/Apepe/Audio/Apepe_voix_D.m4a",
+   "Dd": "chemin:Hula/Apepe/Audio/Apepe_voix_Dd.m4a",
+   "E": "chemin:Hula/Apepe/Audio/Apepe_voix_E.m4a",
+   "F": "chemin:Hula/Apepe/Audio/Apepe_voix_F.m4a",
+   "Fd": "chemin:Hula/Apepe/Audio/Apepe_voix_Fd.m4a",
+   "G": "chemin:Hula/Apepe/Audio/Apepe_voix_G.m4a",
+   "Gd": "chemin:Hula/Apepe/Audio/Apepe_voix_Gd.m4a"
+  }
+ },
+ "_chansons": {
+  "apepe": {
+   "voix": {
+    "cle": "F",
+    "notes": {
+     "A": "chemin:Hula/Apepe/Audio/Apepe_voix_A.m4a",
+     "Ad": "chemin:Hula/Apepe/Audio/Apepe_voix_Ad.m4a",
+     "B": "chemin:Hula/Apepe/Audio/Apepe_voix_B.m4a",
+     "C": "chemin:Hula/Apepe/Audio/Apepe_voix_C.m4a",
+     "Cd": "chemin:Hula/Apepe/Audio/Apepe_voix_Cd.m4a",
+     "D": "chemin:Hula/Apepe/Audio/Apepe_voix_D.m4a",
+     "Dd": "chemin:Hula/Apepe/Audio/Apepe_voix_Dd.m4a",
+     "E": "chemin:Hula/Apepe/Audio/Apepe_voix_E.m4a",
+     "F": "chemin:Hula/Apepe/Audio/Apepe_voix_F.m4a",
+     "Fd": "chemin:Hula/Apepe/Audio/Apepe_voix_Fd.m4a",
+     "G": "chemin:Hula/Apepe/Audio/Apepe_voix_G.m4a",
+     "Gd": "chemin:Hula/Apepe/Audio/Apepe_voix_Gd.m4a"
+    }
+   },
+   "guitare": {
+    "cle": "F",
+    "notes": {
+     "A": "chemin:Hula/Apepe/Audio/Apepe_guitare_A.m4a",
+     "Ad": "chemin:Hula/Apepe/Audio/Apepe_guitare_Ad.m4a",
+     "B": "chemin:Hula/Apepe/Audio/Apepe_guitare_B.m4a",
+     "C": "chemin:Hula/Apepe/Audio/Apepe_guitare_C.m4a",
+     "Cd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Cd.m4a",
+     "D": "chemin:Hula/Apepe/Audio/Apepe_guitare_D.m4a",
+     "Dd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Dd.m4a",
+     "E": "chemin:Hula/Apepe/Audio/Apepe_guitare_E.m4a",
+     "F": "chemin:Hula/Apepe/Audio/Apepe_guitare_F.m4a",
+     "Fd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Fd.m4a",
+     "G": "chemin:Hula/Apepe/Audio/Apepe_guitare_G.m4a",
+     "Gd": "chemin:Hula/Apepe/Audio/Apepe_guitare_Gd.m4a"
+    }
+   },
+   "basse": {
+    "cle": "F",
+    "notes": {
+     "Ad": "chemin:Hula/Apepe/Audio/Apepe_basse_Ad.m4a",
+     "B": "chemin:Hula/Apepe/Audio/Apepe_basse_B.m4a",
+     "C": "chemin:Hula/Apepe/Audio/Apepe_basse_C.m4a",
+     "Cd": "chemin:Hula/Apepe/Audio/Apepe_basse_Cd.m4a",
+     "D": "chemin:Hula/Apepe/Audio/Apepe_basse_D.m4a",
+     "Dd": "chemin:Hula/Apepe/Audio/Apepe_basse_Dd.m4a",
+     "E": "chemin:Hula/Apepe/Audio/Apepe_basse_E.m4a",
+     "F": "chemin:Hula/Apepe/Audio/Apepe_basse_F.m4a",
+     "Fd": "chemin:Hula/Apepe/Audio/Apepe_basse_Fd.m4a",
+     "G": "chemin:Hula/Apepe/Audio/Apepe_basse_G.m4a",
+     "Gd": "chemin:Hula/Apepe/Audio/Apepe_basse_Gd.m4a",
+     "A": "chemin:Hula/Apepe/Audio/Apepe_basse_A.m4a"
+    }
+   }
+  },
+  "pahoho": {
+   "voix": {
+    "cle": "C",
+    "notes": {
+     "C": "chemin:Hula/Pahoho/Audio/Pahoho_voix_C.m4a",
+     "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Cd.m4a",
+     "D": "chemin:Hula/Pahoho/Audio/Pahoho_voix_D.m4a",
+     "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Dd.m4a",
+     "E": "chemin:Hula/Pahoho/Audio/Pahoho_voix_E.m4a",
+     "F": "chemin:Hula/Pahoho/Audio/Pahoho_voix_F.m4a",
+     "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Fd.m4a",
+     "G": "chemin:Hula/Pahoho/Audio/Pahoho_voix_G.m4a",
+     "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Gd.m4a",
+     "A": "chemin:Hula/Pahoho/Audio/Pahoho_voix_A.m4a",
+     "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Ad.m4a",
+     "B": "chemin:Hula/Pahoho/Audio/Pahoho_voix_B.m4a"
+    }
+   },
+   "ukulele": {
+    "cle": "C",
+    "notes": {
+     "C": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_C.m4a",
+     "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Cd.m4a",
+     "D": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_D.m4a",
+     "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Dd.m4a",
+     "E": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_E.m4a",
+     "F": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_F.m4a",
+     "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Fd.m4a",
+     "G": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_G.m4a",
+     "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Gd.m4a",
+     "A": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_A.m4a",
+     "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Ad.m4a",
+     "B": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_B.m4a"
+    }
+   },
+   "guitare": {
+    "cle": "C",
+    "notes": {
+     "C": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_C.m4a",
+     "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Cd.m4a",
+     "D": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_D.m4a",
+     "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Dd.m4a",
+     "E": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_E.m4a",
+     "F": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_F.m4a",
+     "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Fd.m4a",
+     "G": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_G.m4a",
+     "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Gd.m4a",
+     "A": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_A.m4a",
+     "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Ad.m4a",
+     "B": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_B.m4a"
+    }
+   },
+   "basse": {
+    "cle": "C",
+    "notes": {
+     "C": "chemin:Hula/Pahoho/Audio/Pahoho_basse_C.m4a",
+     "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Cd.m4a",
+     "D": "chemin:Hula/Pahoho/Audio/Pahoho_basse_D.m4a",
+     "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Dd.m4a",
+     "E": "chemin:Hula/Pahoho/Audio/Pahoho_basse_E.m4a",
+     "F": "chemin:Hula/Pahoho/Audio/Pahoho_basse_F.m4a",
+     "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Fd.m4a",
+     "G": "chemin:Hula/Pahoho/Audio/Pahoho_basse_G.m4a",
+     "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Gd.m4a",
+     "A": "chemin:Hula/Pahoho/Audio/Pahoho_basse_A.m4a",
+     "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Ad.m4a",
+     "B": "chemin:Hula/Pahoho/Audio/Pahoho_basse_B.m4a"
+    }
+   }
+  }
+ },
+ "Pahoho_vocals_mixed.m4a": {
+  "cle": "C",
+  "notes": {
+   "C": "chemin:Hula/Pahoho/Audio/Pahoho_voix_C.m4a",
+   "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Cd.m4a",
+   "D": "chemin:Hula/Pahoho/Audio/Pahoho_voix_D.m4a",
+   "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Dd.m4a",
+   "E": "chemin:Hula/Pahoho/Audio/Pahoho_voix_E.m4a",
+   "F": "chemin:Hula/Pahoho/Audio/Pahoho_voix_F.m4a",
+   "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Fd.m4a",
+   "G": "chemin:Hula/Pahoho/Audio/Pahoho_voix_G.m4a",
+   "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Gd.m4a",
+   "A": "chemin:Hula/Pahoho/Audio/Pahoho_voix_A.m4a",
+   "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_voix_Ad.m4a",
+   "B": "chemin:Hula/Pahoho/Audio/Pahoho_voix_B.m4a"
+  }
+ },
+ "Pahoho_ukulele_mixed.m4a": {
+  "cle": "C",
+  "notes": {
+   "C": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_C.m4a",
+   "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Cd.m4a",
+   "D": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_D.m4a",
+   "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Dd.m4a",
+   "E": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_E.m4a",
+   "F": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_F.m4a",
+   "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Fd.m4a",
+   "G": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_G.m4a",
+   "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Gd.m4a",
+   "A": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_A.m4a",
+   "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_Ad.m4a",
+   "B": "chemin:Hula/Pahoho/Audio/Pahoho_ukulele_B.m4a"
+  }
+ },
+ "Pahoho_guitars_mixed.m4a": {
+  "cle": "C",
+  "notes": {
+   "C": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_C.m4a",
+   "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Cd.m4a",
+   "D": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_D.m4a",
+   "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Dd.m4a",
+   "E": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_E.m4a",
+   "F": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_F.m4a",
+   "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Fd.m4a",
+   "G": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_G.m4a",
+   "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Gd.m4a",
+   "A": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_A.m4a",
+   "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_Ad.m4a",
+   "B": "chemin:Hula/Pahoho/Audio/Pahoho_guitare_B.m4a"
+  }
+ },
+ "Pahoho_bass_mixed.m4a": {
+  "cle": "C",
+  "notes": {
+   "C": "chemin:Hula/Pahoho/Audio/Pahoho_basse_C.m4a",
+   "Cd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Cd.m4a",
+   "D": "chemin:Hula/Pahoho/Audio/Pahoho_basse_D.m4a",
+   "Dd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Dd.m4a",
+   "E": "chemin:Hula/Pahoho/Audio/Pahoho_basse_E.m4a",
+   "F": "chemin:Hula/Pahoho/Audio/Pahoho_basse_F.m4a",
+   "Fd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Fd.m4a",
+   "G": "chemin:Hula/Pahoho/Audio/Pahoho_basse_G.m4a",
+   "Gd": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Gd.m4a",
+   "A": "chemin:Hula/Pahoho/Audio/Pahoho_basse_A.m4a",
+   "Ad": "chemin:Hula/Pahoho/Audio/Pahoho_basse_Ad.m4a",
+   "B": "chemin:Hula/Pahoho/Audio/Pahoho_basse_B.m4a"
+  }
+ }
+}
