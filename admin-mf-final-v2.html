@@ -6061,6 +6061,10 @@ Date : ________________________</div>
         <div class="fg"><label>Cotisation mensuelle (XPF)</label><input id="e-paie" type="number"></div>
       </div>
       <div class="row2">
+        <div class="fg"><label>Appareil <span style="font-size:10px;color:var(--muted);">— pour les soucis de son</span></label><select id="e-appareil"><option value="">—</option><option>iPhone</option><option>iPad</option><option>Samsung</option><option>Autre Android</option><option>Ordinateur</option></select></div>
+        <div class="fg"><label>Modèle / version</label><input id="e-modele" placeholder="Ex : iPhone 13, iOS 18"></div>
+      </div>
+      <div class="row2">
         <div class="fg">
           <label>Tarif verrouillé (XPF/mois) <span style="font-size:10px;color:var(--muted);">— utilisé pour le CA</span></label>
           <input id="e-tarif-promo" type="number" placeholder="14000" style="border-color:rgba(201,146,42,.4);">
@@ -7065,6 +7069,8 @@ function openEleve(id){
   document.getElementById('e-tel').value=el.tel||'';
   document.getElementById('e-adr').value=el.adresse||'';
   document.getElementById('e-paie').value=el.paiement||'';
+  const _ap=document.getElementById('e-appareil');if(_ap)_ap.value=el.appareil||'';
+  const _mo=document.getElementById('e-modele');if(_mo)_mo.value=el.modeleAppareil||'';
   // Tarif verrouillé — champ visible et éditable pour correction manuelle
   const tp=document.getElementById('e-tarif-promo');
   if(tp)tp.value=el.tarifPromo||el.paiement||'';
@@ -7185,6 +7191,8 @@ function saveEleve(){
     mail:document.getElementById('e-mail').value,
     tel:document.getElementById('e-tel').value,
     adresse:document.getElementById('e-adr').value,
+    appareil:(document.getElementById('e-appareil')||{}).value||'',
+    modeleAppareil:((document.getElementById('e-modele')||{}).value||'').trim(),
     paiement:nouveauPaiement,
     // tarifPromo : éditable manuellement pour corriger les fiches anciennes
     tarifPromo:(()=>{
