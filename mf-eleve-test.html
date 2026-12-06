@@ -1864,10 +1864,10 @@ function mfEstApple() {
 }
 // iPhone : le moteur audio avancé (Web Audio) est coupé par l'interrupteur de silence du téléphone.
 // On demande à iOS de traiter le son comme une lecture (« playback »), qui ignore cet interrupteur.
-// Essai limité pour l'instant au compte test ELE_APPLE ; ne touche ni Android/Samsung ni les autres comptes.
+// Tous les iPhone/iPad ; ne touche ni Android/Samsung ni les ordinateurs.
 function mfIosAudioPlayback() {
   try {
-    if (!/^ELE[_-]APPLE$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim())) return;
+    // 6 déc. 2026 : ouvert à tous les iPhone/iPad (page de test d'abord ; avant : ELE_APPLE seulement)
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!ios) return;
     if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; return; }
@@ -2252,8 +2252,7 @@ var MFBLOB = { map: new Map(), prom: new Map(), total: 0, max: 150 * 1048576 };
 function mfPrechargeActif() {
   try { if (!(typeof fetch === 'function' && window.URL && URL.createObjectURL)) return false;
     if (navigator.deviceMemory && navigator.deviceMemory <= 2) return false; // vieux téléphone peu de mémoire : on garde la lecture en direct
-    if (!mfEstApple()) return true; // tous les élèves hors Apple
-    return /^ELE[_-](APPLE|ROMINA)$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim()); // Apple : seulement les comptes test (ELE_APPLE, ELE_ROMINA), le temps de valider
+    return true; // tous les élèves, Apple compris (aligné sur mf-eleve.html, correctif du 3 déc. 2026)
   } catch (e) { return false; }
 }
 function _mfBlobEnUsage(obj) {
