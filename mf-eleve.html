@@ -1324,14 +1324,41 @@ window.getAbonneFirestore = async function(identifiant) {
 window.saveEleveFirestoreEleve = async function(identifiant, data) {
   try {
     await setDoc(doc(db, 'eleves', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
-  } catch(e) { console.warn('saveEleveFirestoreEleve:', e); }
+    return true;
+  } catch(e) { console.warn('saveEleveFirestoreEleve:', e); return false; }
 };
 
 // Enregistrer les modifications d'un abonné (auto-modification depuis son propre espace)
 window.saveAbonneFirestoreEleve = async function(identifiant, data) {
   try {
     await setDoc(doc(db, 'abonnes', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
-  } catch(e) { console.warn('saveAbonneFirestoreEleve:', e); }
+  return true;
+  } catch(e) { console.warn('saveAbonneFirestoreEleve:', e); return false; }
+};
+// 6 déc. 2026 : la fiche est rangée selon l'identifiant (ABO_ → abonnes, sinon eleves), même règle que la connexion.
+window.mfColFiche = function(identifiant) { return /^ABO_/i.test(String(identifiant || '')) ? 'abonnes' : 'eleves'; };
+// Relit la fiche de l'élève (rapports du prof, progression…) — seulement les champs que l'élève a le droit de voir.
+window.mfLireFicheFraiche = async function(identifiant) {
+  try {
+    await window.mfAttendreAuth();
+    const d = await getDoc(doc(db, window.mfColFiche(identifiant), identifiant));
+    return d.exists() ? d.data() : null;
+  } catch(e) { console.warn('mfLireFicheFraiche:', e); return null; }
+};
+// Destinataire des notifications de chat : le professeur de l'élève (sinon l'admin).
+window.mfCibleProfEleve = async function(profId) {
+  try {
+    if (profId === undefined || profId === null || profId === '') return 'admin';
+    if (window._mfCibleProfCache && window._mfCibleProfCache.id === profId) return window._mfCibleProfCache.cible;
+    await window.mfAttendreAuth();
+    const fs = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    let q = await getDocs(fs.query(collection(db, 'profs'), fs.where('id', '==', profId)));
+    if (q.empty && !isNaN(Number(profId))) q = await getDocs(fs.query(collection(db, 'profs'), fs.where('id', '==', Number(profId))));
+    let cible = 'admin';
+    q.forEach(function(d) { const p = d.data(); cible = 'prof:' + (p.identifiant || String(p.id)); });
+    window._mfCibleProfCache = { id: profId, cible: cible };
+    return cible;
+  } catch(e) { return 'admin'; }
 };
 
 // Si l'identifiant change (changement de pseudo), il faut créer le nouveau doc et supprimer l'ancien
@@ -3130,7 +3157,7 @@ function _sauvegarderReglagesConsole(cid) {
   if (!eleveActif || !eleveActif.identifiant) return;
   const st = consoleAudioEtat[cid];
   if (!st) return;
-  const estAbonne = eleveActif.typeInscription === 'en-ligne';
+  const estAbonne = window.mfColFiche ? window.mfColFiche(eleveActif.identifiant) === 'abonnes' : eleveActif.typeInscription === 'en-ligne';
   const fn = estAbonne ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
   if (!fn) return;
   clearTimeout(_sauvegardeReglagesTimer);
@@ -4888,7 +4915,7 @@ function showPage(id, btn) {
   if (id === 'accueil') chargerAccueil();
   if (id === 'bibliotheque') chargerBibliothequeChansons();
   if (id === 'basique') chargerBasiqueEleve();
-  if (id === 'suivi') { chargerSuivi(); chargerMonSuivi(); }
+  if (id === 'suivi') { chargerSuivi(); chargerMonSuivi(); mfRafraichirFiche(); }
   if (id === 'compte') chargerCompte();
   if (id === 'paiement') chargerPaiementEleve();
   if (id === 'reglages') reglagesCharger();
@@ -5030,7 +5057,7 @@ let _sauvegardeTransposeTimer = null;
 function _sauvegarderTranspositionsEleve() {
   if (!_memoTonaliteActive()) return;
   if (!eleveActif || !eleveActif.identifiant) return;
-  const estAbonne = eleveActif.typeInscription === 'en-ligne';
+  const estAbonne = window.mfColFiche ? window.mfColFiche(eleveActif.identifiant) === 'abonnes' : eleveActif.typeInscription === 'en-ligne';
   const fn = estAbonne ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
   if (!fn) return;
   eleveActif.transpositions = Object.assign({}, eleveActif.transpositions, _htmlTransposeState);
@@ -6611,7 +6638,7 @@ function choisirVueUkuleleEleve(vue) {
     btn.style.borderColor = estCeBouton ? 'var(--or)' : 'var(--border)';
     btn.style.color = estCeBouton ? '#1a1408' : 'var(--blanc)';
   });
-  const estAbonne = eleveActif.typeInscription === 'en-ligne';
+  const estAbonne = window.mfColFiche ? window.mfColFiche(eleveActif.identifiant) === 'abonnes' : eleveActif.typeInscription === 'en-ligne';
   const fn = estAbonne ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
   if (fn) { _signalerEcritureLocale(); fn(eleveActif.identifiant, { vueUkulele: vue }).then(() => toast('💾 Vue enregistrée')).catch(() => toast('⚠ Échec de la sauvegarde')); }
 }
@@ -7483,6 +7510,24 @@ function rafraichirProgressionEleve(force) {
   const pp = document.getElementById('prog-pct'); if (pp) pp.textContent = prog + '%';
 }
 
+// 6 déc. 2026 : relit la fiche dans Firebase (rapports du prof, progression, chants assignés) sans recharger le site.
+// Seuls les champs visibles par l'élève sont repris (jamais les notes privées du prof).
+var _mfFicheEnCours = false;
+async function mfRafraichirFiche() {
+  if (!eleveActif || !eleveActif.identifiant || !window.mfLireFicheFraiche || _mfFicheEnCours) return;
+  _mfFicheEnCours = true;
+  try {
+    var f = await window.mfLireFicheFraiche(eleveActif.identifiant);
+    if (!f || !eleveActif) return;
+    var avant = JSON.stringify([eleveActif.notes, eleveActif.progression, eleveActif.suiviProgression, eleveActif.chansons, eleveActif.parcours]);
+    ['notes', 'progression', 'suiviProgression', 'chansons', 'parcours'].forEach(function(k) { if (f[k] !== undefined) eleveActif[k] = f[k]; });
+    if (JSON.stringify([eleveActif.notes, eleveActif.progression, eleveActif.suiviProgression, eleveActif.chansons, eleveActif.parcours]) === avant) return;
+    var p = document.querySelector('.page.on'); var id = p ? p.id.replace('page-', '') : '';
+    if (id === 'suivi') { chargerSuivi(); chargerMonSuivi(); }
+    else if (id === 'accueil' && typeof chargerAccueil === 'function') chargerAccueil();
+  } catch (e) { console.warn('mfRafraichirFiche:', e); }
+  finally { _mfFicheEnCours = false; }
+}
 function chargerSuivi() {
   if (!eleveActif) return;
   // Progression
@@ -8464,7 +8509,7 @@ function envoyerVideoTemoignage() {
   toast('🌺 Vidéo envoyée ! Merci pour votre partage.');
 }
 
-function changerCode() {
+async function changerCode() {
   if (!eleveActif) return;
   const ancien = (document.getElementById('c-old-code').value || '').trim();
   const nouveau = (document.getElementById('c-new-code').value || '').trim();
@@ -8473,17 +8518,18 @@ function changerCode() {
   if (eleveActif.mdp !== ancien && eleveActif.code !== ancien) { toast('⚠ Code actuel incorrect'); return; }
   if (!nouveau || nouveau.length < 4) { toast('⚠ Le nouveau code doit faire minimum 4 caractères'); return; }
   if (nouveau !== confirm) { toast('⚠ Les deux codes ne correspondent pas'); return; }
-  const estAbonne = eleveActif.typeInscription === 'en-ligne';
-  const col = estAbonne ? 'abonnes' : 'eleves';
-  const liste = LS.getArr(col);
-  const i = liste.findIndex(e => e.identifiant === eleveActif.identifiant);
-  if (i >= 0) {
-    liste[i].mdp = nouveau; liste[i].code = nouveau;
-    LS.set(col, liste);
-    eleveActif = liste[i];
-    if (estAbonne && window.saveAbonneFirestoreEleve) window.saveAbonneFirestoreEleve(eleveActif.identifiant, eleveActif);
-    if (!estAbonne && window.saveEleveFirestoreEleve) window.saveEleveFirestoreEleve(eleveActif.identifiant, eleveActif);
-  }
+  // 6 déc. 2026 : enregistré là où la fiche est vraiment rangée (ELE_ → eleves, ABO_ → abonnes),
+  // et « ✅ » seulement si Firebase a bien enregistré.
+  const estAbonne = window.mfColFiche ? window.mfColFiche(eleveActif.identifiant) === 'abonnes' : eleveActif.typeInscription === 'en-ligne';
+  const fn = estAbonne ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
+  const ok = fn ? await fn(eleveActif.identifiant, { mdp: nouveau, code: nouveau }) : false;
+  if (!ok) { toast('⚠ Échec : code NON changé. Vérifiez la connexion et réessayez.'); return; }
+  eleveActif.mdp = nouveau; eleveActif.code = nouveau;
+  ['eleves', 'abonnes'].forEach(function(col) {
+    const liste = LS.getArr(col);
+    const i = liste.findIndex(e => e.identifiant === eleveActif.identifiant);
+    if (i >= 0) { liste[i].mdp = nouveau; liste[i].code = nouveau; LS.set(col, liste); }
+  });
   if (window.mfNotifEnvoyer) window.mfNotifEnvoyer('admin', '🔒 ' + (eleveActif.nom || eleveActif.identifiant) + ' (' + eleveActif.identifiant + ') a changé son code d\'accès', 'compte', eleveActif.nom || eleveActif.identifiant);
   ['c-old-code', 'c-new-code', 'c-confirm-code'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   toast('✅ Code changé — Firestore mis à jour !');
@@ -9557,6 +9603,7 @@ function ouvrirCalendrierCours() {
       else sonner = (nouveaux || []).some(function(n){ return !n.lu; });
       majUI();
       if (sonner) ring();
+      if (!premier && (nouveaux || []).length && typeof mfRafraichirFiche === 'function') mfRafraichirFiche();
     });
   }
   function arreter(){
@@ -9733,9 +9780,17 @@ async function mfmEnvoyer(conv) {
   try {
     var pj = null; if (f) { var a = document.getElementById('mfm-apercu'); if (a) a.textContent = '⏳ Envoi du fichier…'; pj = await mfmApi().uploader(f, conv); }
     await mfmApi().envoyer({ conv: conv, auteur: MFMSG.moi.nom, role: MFMSG.moi.role, texte: texte, pj: pj });
+    try { mfmNotifierMessage(conv, texte || '📎 fichier joint'); } catch (e) {}
     t.value = ''; window._mfmPj = null; var fi = document.getElementById('mfm-file'); if (fi) fi.value = ''; var ap = document.getElementById('mfm-apercu'); if (ap) ap.textContent = '';
   } catch (e) { alert('Envoi impossible : ' + (e && e.message ? e.message : e)); }
   if (btn) { btn.disabled = false; btn.textContent = 'Envoyer'; }
+}
+// 6 déc. 2026 : un message de chat fait sonner une notification chez le destinataire.
+async function mfmNotifierMessage(conv, texte) {
+  if (!window.mfNotifEnvoyer || !eleveActif) return;
+  var nom = eleveActif.nom || eleveActif.pseudo || eleveActif.identifiant;
+  var cible = window.mfCibleProfEleve ? await window.mfCibleProfEleve(eleveActif.profId) : 'admin';
+  window.mfNotifEnvoyer(cible, '💬 Nouveau message de ' + nom + ' : « ' + String(texte).slice(0, 80) + ' » → ouvrez 💬 Messages', 'message', nom);
 }
 async function mfmSupprimer(id) { if (confirm('Supprimer ce message pour tout le monde ?')) { try { await mfmApi().supprimer(id); } catch (e) { alert('Suppression impossible'); } } }
 /* Surveille des conversations pour la pastille « non lu » */

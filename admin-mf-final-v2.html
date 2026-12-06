@@ -17888,6 +17888,11 @@ function mfmChoisirFichier(inp) {
   if (f.size > 25 * 1024 * 1024) { alert('Fichier trop lourd (25 Mo maximum). Pour une longue vidéo, envoyez plutôt un lien YouTube.'); inp.value = ''; return; }
   window._mfmPj = f; var a = document.getElementById('mfm-apercu'); if (a) a.textContent = '📎 ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' Mo) — prêt à envoyer';
 }
+// 6 déc. 2026 : un message de chat fait sonner une notification chez l'élève.
+function mfmNotifierMessage(conv, texte) {
+  if (!window.mfNotifEnvoyer || conv.indexOf('e_') !== 0) return;
+  window.mfNotifEnvoyer('eleve:' + conv.slice(2), '💬 Nouveau message de Manate : « ' + String(texte).slice(0, 80) + ' » → ouvrez 💬 Messages', 'message', 'Manate');
+}
 async function mfmEnvoyer(conv) {
   var t = document.getElementById('mfm-txt'), texte = t.value.trim(), f = window._mfmPj;
   if (!texte && !f) return; if (!mfmApi()) { alert('Messagerie en cours de chargement, réessayez.'); return; }
@@ -17895,6 +17900,7 @@ async function mfmEnvoyer(conv) {
   try {
     var pj = null; if (f) { var a = document.getElementById('mfm-apercu'); if (a) a.textContent = '⏳ Envoi du fichier…'; pj = await mfmApi().uploader(f, conv); }
     await mfmApi().envoyer({ conv: conv, auteur: MFMSG.moi.nom, role: MFMSG.moi.role, texte: texte, pj: pj });
+    try { mfmNotifierMessage(conv, texte || '📎 fichier joint'); } catch (e) {}
     t.value = ''; window._mfmPj = null; var fi = document.getElementById('mfm-file'); if (fi) fi.value = ''; var ap = document.getElementById('mfm-apercu'); if (ap) ap.textContent = '';
   } catch (e) { alert('Envoi impossible : ' + (e && e.message ? e.message : e)); }
   if (btn) { btn.disabled = false; btn.textContent = 'Envoyer'; }
