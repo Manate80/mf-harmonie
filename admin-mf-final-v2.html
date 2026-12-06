@@ -6554,11 +6554,13 @@ function validerInscription(identifiant,idx){
 }
 
 // ════ DASHBOARD ════
+// 6 déc. 2026 : comptes de test (Samsung / Apple) exclus de TOUS les chiffres (élèves, CA, salaires, marges).
+function mfEstTest(e){return !!e&&(e.compteTest===true||/^ELE_(SAMSUNG|APPLE)$/i.test(String(e.identifiant||'')));}
 function renderDashboard(){
   const eleves=S.get('eleves');const abonnes=S.get('abonnes');
   const STATUTS_ATTENTE=['En attente de confirmation','attente','En attente','en_attente','En attente validation'];
-  const actifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut));
-  const aboActifs=abonnes.filter(a=>a.statut==='Actif'||a.statut==='actif');
+  const actifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut)&&!mfEstTest(e));
+  const aboActifs=abonnes.filter(a=>(a.statut==='Actif'||a.statut==='actif')&&!mfEstTest(a));
   const t=getTarifs();
   const tarifDomDefaut=parseInt(localStorage.getItem('mfhi5_t_dom'))||16000;
 
@@ -6612,7 +6614,7 @@ function renderDashboard(){
 function renderStatsProfs(){
   const eleves=S.get('eleves');const profs=S.get('profs');const cours=S.get('cours');
   const STATUTS_ATTENTE=['En attente de confirmation','attente','En attente','en_attente','En attente validation'];
-  const elevesActifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut));
+  const elevesActifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut)&&!mfEstTest(e));
   const profsActifs=(profs||[]).filter(p=>p.actif!==false);
   const now=new Date();const moisCourant=now.getFullYear()+'-'+(String(now.getMonth()+1).padStart(2,'0'));
   let totalSalaires=0;let totalHeures=0;
@@ -7056,7 +7058,7 @@ function renderEleves(){
   const q=(document.getElementById('el-search')?.value||'').trim().toLowerCase();
   if(q)actifs=actifs.filter(e=>(e.nom||'').toLowerCase().includes(q)||(e.identifiant||'').toLowerCase().includes(q)||(e.adresse||'').toLowerCase().includes(q));
   const niv={'Premiers pas':'b-vert',Débutant:'b-vert',Intermédiaire:'b-or',Confirmé:'b-rouge',Avancé:'b-rouge'};
-  const makeList=(arr,isAtt)=>arr.length?arr.map(el=>'<div class="el-card"><div class="el-head" onclick="openEleve('+el.id+')"><div class="avatar'+(isAtt?' orange':'')+'">'+ini(el.nom)+'</div><div class="el-info"><div class="el-nom">'+(el.numEleve?'<span style="color:var(--muted);font-size:12px;font-weight:600;margin-right:6px;">'+el.numEleve+'</span>':'')+el.nom+(el.groupe?'<span style="color:var(--muted);font-size:11px;font-weight:400;margin-left:6px;">· '+el.groupe+'</span>':'')+'</div><div class="el-meta"><span class="badge '+(niv[el.niveau]||'b-or')+'">'+el.niveau+'</span> '+fmt(el.paiement||0)+' XPF'+(isAtt?' <span class="badge b-orange">⏳</span>':'')+'</div><div class="el-meta">🔑 '+el.identifiant+' · 🔢 code <b style="color:var(--orL);">'+(el.code||el.mdp||'—')+'</b> · 📍 '+(el.adresse||'—')+'</div><div class="prog-bar"><div class="prog-fill" style="width:'+(el.progression||0)+'%"></div></div></div><div style="color:var(--or);font-size:20px;">›</div></div></div>').join(''):'<p style="color:var(--muted);text-align:center;padding:20px;font-style:italic;">Aucun élève.</p>';
+  const makeList=(arr,isAtt)=>arr.length?arr.map(el=>'<div class="el-card"><div class="el-head" onclick="openEleve('+el.id+')"><div class="avatar'+(isAtt?' orange':'')+'">'+ini(el.nom)+'</div><div class="el-info"><div class="el-nom">'+(el.numEleve?'<span style="color:var(--muted);font-size:12px;font-weight:600;margin-right:6px;">'+el.numEleve+'</span>':'')+el.nom+(mfEstTest(el)?' <span style="background:#6c3483;color:#fff;border-radius:4px;font-size:10px;padding:1px 5px;margin-left:4px;">🧪 TEST</span>':'')+(el.groupe?'<span style="color:var(--muted);font-size:11px;font-weight:400;margin-left:6px;">· '+el.groupe+'</span>':'')+'</div><div class="el-meta"><span class="badge '+(niv[el.niveau]||'b-or')+'">'+el.niveau+'</span> '+fmt(el.paiement||0)+' XPF'+(isAtt?' <span class="badge b-orange">⏳</span>':'')+'</div><div class="el-meta">🔑 '+el.identifiant+' · 🔢 code <b style="color:var(--orL);">'+(el.code||el.mdp||'—')+'</b> · 📍 '+(el.adresse||'—')+'</div><div class="prog-bar"><div class="prog-fill" style="width:'+(el.progression||0)+'%"></div></div></div><div style="color:var(--or);font-size:20px;">›</div></div></div>').join(''):'<p style="color:var(--muted);text-align:center;padding:20px;font-style:italic;">Aucun élève.</p>';
   const la=document.getElementById('list-actifs');if(la)la.innerHTML=makeList(actifs,false);
   const latt=document.getElementById('list-attente');if(latt)latt.innerHTML=makeList(attente,true);
   const larch=document.getElementById('list-archives');if(larch)larch.innerHTML=archives.length?archives.map(el=>'<div class="el-card" style="opacity:.5;"><div style="display:flex;align-items:center;padding:13px;gap:11px;"><div class="avatar gris">'+ini(el.nom)+'</div><div class="el-info"><div class="el-nom" style="color:var(--muted);">'+el.nom+'</div><div class="el-meta"><span class="badge b-gris">Archivé</span> '+(el.motif||'')+'</div></div><button class="btn-sm" onclick="reinscrire('+el.id+')">↺</button><button class="btn-sm danger" onclick="supprimerDefinitivement('+el.id+',\'eleves\')" title="Supprimer définitivement">🗑</button></div></div>').join(''):'<p style="color:var(--muted);text-align:center;padding:20px;font-style:italic;">Aucun archivé.</p>';
@@ -7498,7 +7500,7 @@ function renderAbonnesCards(){const list=S.get('abonnes').filter(a=>a.statut==='
   });
   // Carte "Cours Privés Tahiti" — élèves DOMICILE (liste 'eleves'), pas les abonnés en ligne (liste 'abonnes')
   const STATUTS_ATTENTE_C=['En attente de confirmation','attente','En attente','en_attente','En attente validation'];
-  const elevesDomActifs=S.get('eleves').filter(function(e){return e.actif!==false&&STATUTS_ATTENTE_C.indexOf(e.statut)===-1;});
+  const elevesDomActifs=S.get('eleves').filter(function(e){return e.actif!==false&&STATUTS_ATTENTE_C.indexOf(e.statut)===-1&&!mfEstTest(e);});
   const tarifDomDefaut=parseInt(localStorage.getItem('mfhi5_t_dom'))||16000;
   const revDom=elevesDomActifs.reduce(function(s,e){return s+(e.tarifPromo||e.paiement||tarifDomDefaut);},0);
   const pilPrixDom=document.getElementById('pil-prix-profabo');if(pilPrixDom)pilPrixDom.textContent=fmt(tarifDomDefaut)+' XPF';
@@ -16721,7 +16723,7 @@ function loadHistoire(){var h=localStorage.getItem('mfhi5_histoire')||'';var el=
 function renderTableauDetail(){
   const eleves=S.get('eleves');const abonnes=S.get('abonnes');const profs=S.get('profs');
   const STATUTS_ATTENTE=['En attente de confirmation','attente','En attente','en_attente','En attente validation'];
-  const actifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut));
+  const actifs=eleves.filter(e=>e.actif!==false&&!STATUTS_ATTENTE.includes(e.statut)&&!mfEstTest(e));
 
   // Catégorisation : élève seul / foyer amis / foyer famille / tarif promo
   const STATUTS_PROMO=['promo','Promo'];
@@ -16777,7 +16779,7 @@ function renderTableauDetail(){
   }
 
   // Abonnés par formule
-  const aboActifs=abonnes.filter(a=>a.statut==='Actif'||a.statut==='actif');
+  const aboActifs=abonnes.filter(a=>(a.statut==='Actif'||a.statut==='actif')&&!mfEstTest(a));
   const parFormule={};
   aboActifs.forEach(a=>{const f=a.formule||'Autre';if(!parFormule[f])parFormule[f]=0;parFormule[f]++;});
   const aboDet=document.getElementById('detail-abonnes-formules');
