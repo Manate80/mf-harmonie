@@ -1033,6 +1033,8 @@ function seDeconnecter() {
 
 // Restaurer session
 window.addEventListener('DOMContentLoaded', async () => {
+  // Étape 3 : après une connexion depuis l'accueil, montrer si la connexion sécurisée est active.
+  setTimeout(() => { try { const e = window.mfEtatConnexionFirebase ? window.mfEtatConnexionFirebase() : ''; if (/^PROF_\S* ✅/.test(e) && profActif) toast('🔐 Connexion sécurisée ✅'); } catch(x) {} }, 3000);
   // Attendre l'authentification anonyme Firebase avant tout appel Firestore
   if (window.mfAttendreAuth) await window.mfAttendreAuth();
   const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
