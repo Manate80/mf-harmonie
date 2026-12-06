@@ -386,7 +386,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
     <!-- DASHBOARD -->
     <div id="pil-dashboard" class="spage on">
       <div id="notif-panel"></div>
-      <div style="margin:6px 0 10px;"><button onclick="window.mfCopierRapportsSon&&window.mfCopierRapportsSon()" style="padding:8px 12px;background:var(--card);border:1px solid var(--or);color:var(--orL);border-radius:6px;cursor:pointer;font-size:13px;">📋 Rapports son (7 derniers jours)</button></div>
+      <div style="margin:6px 0 10px;display:flex;gap:8px;flex-wrap:wrap;"><button onclick="window.mfCopierRapportsSon&&window.mfCopierRapportsSon(0)" style="padding:8px 12px;background:var(--card);border:1px solid var(--or);color:var(--orL);border-radius:6px;cursor:pointer;font-size:13px;">📋 Rapports son d'aujourd'hui</button><button onclick="window.mfCopierRapportsSon&&window.mfCopierRapportsSon(7)" style="padding:8px 12px;background:var(--card);border:1px solid var(--border);color:var(--muted);border-radius:6px;cursor:pointer;font-size:12px;">7 derniers jours</button></div>
       <!-- KPIs principaux — couleurs uniformisées -->
       <div class="stats">
         <div class="stat" style="border-bottom-color:var(--or);"><div class="stat-lbl">Élèves domicile</div><div class="stat-num" style="color:var(--orL);" id="d-eleves">0</div></div>
@@ -17372,21 +17372,22 @@ window.saveNotifFirestore=async function(notif){
       function diagVu(id){ const v=diagsVus(); if(v.indexOf(id)<0){ v.push(id); try{ localStorage.setItem('mfhi5_diag_vus', JSON.stringify(v.slice(-100))); }catch(e){} } }
       // 📋 Rapports son : bilans de chaque écoute + diagnostics automatiques des 7 derniers jours,
       // copiés et téléchargés en un seul fichier texte (à donner à Claude).
-      window.mfCopierRapportsSon = async function(){
+      window.mfCopierRapportsSon = async function(jours){
         try{
           const {getDocs}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
           const snap=await getDocs(col(db,'notifications'));
-          const lim=Date.now()-7*24*3600*1000, L=[];
+          const auj=new Date(); auj.setHours(0,0,0,0); const lim=jours ? Date.now()-jours*24*3600*1000 : auj.getTime(), L=[];
+          const periode=jours ? (jours+' derniers jours') : ('du '+auj.toLocaleDateString('fr-FR'));
           snap.forEach(dc=>{ const d=dc.data(); if(d.type!=='bilan' && d.type!=='diagnostic') return;
             const ms=(d.createdAt&&d.createdAt.toMillis)?d.createdAt.toMillis():0; if(ms<lim) return;
             L.push({ms, t:(d.message||d.msg||'')}); });
           L.sort((a,b)=>a.ms-b.ms);
-          if(!L.length){ alert('Aucun rapport son ces 7 derniers jours.'); return; }
-          const txt='RAPPORTS SON MF Harmonie · '+L.length+' rapport(s) · '+new Date().toLocaleString('fr-FR')+'\n\n'+L.map(x=>x.t).join('\n\n');
+          if(!L.length){ alert('Aucun rapport son '+periode+'.'); return; }
+          const txt='RAPPORTS SON MF Harmonie · '+periode+' · '+L.length+' rapport(s) · exporté le '+new Date().toLocaleString('fr-FR')+'\n\n'+L.map(x=>x.t).join('\n\n');
           try{ await navigator.clipboard.writeText(txt); }catch(e){}
           const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
-          a.download='rapports-son-'+new Date().toISOString().slice(0,10)+'.txt'; document.body.appendChild(a); a.click(); a.remove();
-          alert('✅ '+L.length+' rapport(s) son copiés et téléchargés (fichier rapports-son-….txt).');
+          const ymd=auj.getFullYear()+'-'+String(auj.getMonth()+1).padStart(2,'0')+'-'+String(auj.getDate()).padStart(2,'0'); a.download='rapports-son-'+(jours?jours+'jours-':'')+ymd+'.txt'; document.body.appendChild(a); a.click(); a.remove();
+          alert('✅ '+L.length+' rapport(s) son '+periode+' copiés et téléchargés.');
         }catch(e){ console.warn('mfCopierRapportsSon:',e); alert('Erreur : '+(e&&e.message?e.message:e)); }
       };
       onSnapshot(col(db,'notifications'), snap=>{
