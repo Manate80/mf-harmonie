@@ -1268,10 +1268,10 @@ window.getDocsChansonsDiag = async function() {
   snap.forEach(function(d) { const x = d.data(); r.total++; if (x.svgBasique) r.bq++; if (x.svg) r.st++; if (x.svgImmersion) r.im++; });
   return r;
 };
-window.mfNotifEnvoyer = async function(cible, msg, type, de) {
+window.mfNotifEnvoyer = async function(cible, msg, type, de, extra) {
   try {
     await window.mfAttendreAuth();
-    await addDoc(collection(db, 'notifications'), { cible: cible, msg: msg, titre: (de ? de : 'Notification'), message: msg, type: type || 'info', de: de || '', date: new Date().toLocaleString('fr-FR'), lu: false, createdAt: serverTimestamp() });
+    await addDoc(collection(db, 'notifications'), { ...(extra || {}), cible: cible, msg: msg, titre: (de ? de : 'Notification'), message: msg, type: type || 'info', de: de || '', date: new Date().toLocaleString('fr-FR'), lu: false, createdAt: serverTimestamp() });
   } catch(e) { console.warn('mfNotifEnvoyer:', e); }
 };
 window.mfNotifEcouter = function(cible, cb) {
@@ -7528,6 +7528,13 @@ async function mfRafraichirFiche() {
   } catch (e) { console.warn('mfRafraichirFiche:', e); }
   finally { _mfFicheEnCours = false; }
 }
+// 6 déc. 2026 : notification « nouveau message » → ouvre directement la conversation avec le professeur.
+function mfAllerMessagesProf() {
+  var p = document.getElementById('mfn-pop'); if (p) p.remove();
+  if (!eleveActif) return;
+  showPage('messages');
+  setTimeout(function () { try { ouvrirMsgEleve('e_' + eleveActif.identifiant, 'Mon professeur'); } catch (e) {} }, 300);
+}
 function chargerSuivi() {
   if (!eleveActif) return;
   // Progression
@@ -9618,7 +9625,7 @@ function ouvrirCalendrierCours() {
     var h = '<div class="mfn-box"><div class="mfn-head"><span>🔔 Mes notifications</span><button class="mfn-x" onclick="document.getElementById(\'mfn-pop\').remove()">×</button></div>';
     if (!liste.length) h += '<p class="mfn-vide">Aucune notification pour le moment.</p>';
     liste.forEach(function(n){
-      h += '<div class="mfn-item' + (n.lu ? '' : ' mfn-new') + '">' + (n.lu ? '' : '<span class="mfn-tag">NOUVEAU</span>') +
+      h += '<div class="mfn-item' + (n.lu ? '' : ' mfn-new') + '"' + (n.type === 'message' ? ' style="cursor:pointer;" onclick="mfAllerMessagesProf()"' : '') + '>' + (n.lu ? '' : '<span class="mfn-tag">NOUVEAU</span>') +
         '<div class="mfn-msg">' + esc(n.msg || n.message || '') + '</div>' +
         (n.pdf ? '<div class="mfn-pdf">' + esc(n.pdf) + '</div>' : '') +
         '<div class="mfn-date">' + esc(n.date || '') + '</div></div>';
@@ -9760,7 +9767,7 @@ function mfmOuvrir(boxId, conv, titre, moi, peutSupprimer, retourFn) {
           '<div style="max-width:84%;padding:8px 10px;border-radius:10px;background:' + (mien ? 'var(--msg-accent-bg)' : 'rgba(255,255,255,.06)') + ';border:1px solid ' + (mien ? 'var(--msg-accent)' : 'var(--border,#333)') + ';font-size:13px;line-height:1.45;">' +
           '<div style="font-size:11px;font-weight:700;color:var(--msg-accent);">' + mfmEsc(m.auteur) + (m.role === 'prof' ? ' · prof' : '') + '</div>' +
           (m.texte ? '<div style="white-space:pre-wrap;word-break:break-word;">' + mfmLiens(m.texte) + '</div>' : '') + mfmPj(m.pj) +
-          '<div style="font-size:10px;opacity:.55;margin-top:3px;text-align:right;">' + mfmHeure(m.ts) + (window._mfmSupp ? ' <span onclick="mfmSupprimer(\'' + m.id + '\')" style="cursor:pointer;color:#e74c3c;">🗑</span>' : '') + '</div></div></div>';
+          '<div style="font-size:10px;opacity:.55;margin-top:3px;text-align:right;">' + mfmHeure(m.ts) + ((window._mfmSupp || mien) ? ' <span onclick="mfmSupprimer(\'' + m.id + '\')" style="cursor:pointer;color:#e74c3c;">🗑</span>' : '') + '</div></div></div>';
       }).join('');
       fil.scrollTop = fil.scrollHeight;
       var dernier = liste[liste.length - 1].ts || Date.now(); mfmLuSet(conv, dernier); MFMSG.nonLus[conv] = 0; mfmMajBadges();
@@ -9790,7 +9797,7 @@ async function mfmNotifierMessage(conv, texte) {
   if (!window.mfNotifEnvoyer || !eleveActif) return;
   var nom = eleveActif.nom || eleveActif.pseudo || eleveActif.identifiant;
   var cible = window.mfCibleProfEleve ? await window.mfCibleProfEleve(eleveActif.profId) : 'admin';
-  window.mfNotifEnvoyer(cible, '💬 Nouveau message de ' + nom + ' : « ' + String(texte).slice(0, 80) + ' » → ouvrez 💬 Messages', 'message', nom);
+  window.mfNotifEnvoyer(cible, '💬 Nouveau message de ' + nom + ' — touchez pour lire', 'message', nom, { eleve: eleveActif.identifiant });
 }
 async function mfmSupprimer(id) { if (confirm('Supprimer ce message pour tout le monde ?')) { try { await mfmApi().supprimer(id); } catch (e) { alert('Suppression impossible'); } } }
 /* Surveille des conversations pour la pastille « non lu » */

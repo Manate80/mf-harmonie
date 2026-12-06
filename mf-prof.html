@@ -818,10 +818,10 @@ window.saveNotifAdminFirestore = async function(notif) {
 
 
 // ══ NOTIFICATIONS (MFN) — collection Firestore « notifications », champ cible : 'eleve:ID' | 'prof:ID' | 'admin' ══
-window.mfNotifEnvoyer = async function(cible, msg, type, de) {
+window.mfNotifEnvoyer = async function(cible, msg, type, de, extra) {
   try {
     await window.mfAttendreAuth();
-    await addDoc(collection(db, 'notifications'), { cible: cible, msg: msg, titre: 'Notification', message: msg, type: type || 'info', de: de || '', date: new Date().toLocaleString('fr-FR'), lu: false, createdAt: serverTimestamp() });
+    await addDoc(collection(db, 'notifications'), { ...(extra || {}), cible: cible, msg: msg, titre: 'Notification', message: msg, type: type || 'info', de: de || '', date: new Date().toLocaleString('fr-FR'), lu: false, createdAt: serverTimestamp() });
   } catch(e) { console.warn('mfNotifEnvoyer:', e); }
 };
 window.mfNotifEcouter = function(cible, cb) {
@@ -1198,6 +1198,8 @@ function buildFiche(el, enVacances, assignees, coursM) {
     '<div class="stat-mini"><div class="stat-mini-val">' + coursM.length + '</div><div class="stat-mini-lbl">Cours/mois</div></div>' +
     '<div class="stat-mini"><div class="stat-mini-val">' + (enVacances ? '0' : fmt(gainEleve)) + '</div><div class="stat-mini-lbl">XPF/mois</div></div>' +
     '</div>';
+  // 6 déc. 2026 : messages élève ↔ prof directement dans la fiche (chargés à l'ouverture de la fiche)
+  if (el.identifiant) html += '<div class="fiche-section"><div class="fiche-label">💬 Messages avec l\'élève</div><div id="fmsg-' + el.id + '" data-ident="' + escHtml(el.identifiant).replace(/"/g, '&quot;') + '" data-nom="' + escHtml(el.nom || el.identifiant).replace(/"/g, '&quot;') + '"></div></div>';
 
   if (enVacances) {
     html += '<div class="fiche-vacances">🌍 Cet élève est en <strong>mode Vacances</strong> (activé par l\'Administrateur).<br>L\'envoi de rapport est temporairement suspendu.<br>Sa place est sécurisée pour son retour.</div>';
@@ -1292,6 +1294,29 @@ window.mfProgHooks = {
   }
 };
 
+// Ouvre la conversation de l'élève dans sa fiche (une seule conversation ouverte à la fois).
+function mfFicheMsgVider() { document.querySelectorAll('[id^="fmsg-"]').forEach(function (b) { b.innerHTML = ''; }); }
+function mfFicheMsgMonter(fiche) {
+  const box = fiche && fiche.querySelector('[id^="fmsg-"]'); if (!box) return;
+  const ch = document.getElementById('msg-chat'); if (ch) { ch.innerHTML = ''; ch.style.display = 'none'; }
+  const ml = document.getElementById('msg-liste'); if (ml) ml.style.display = '';
+  mfFicheMsgVider();
+  mfmOuvrir(box.id, 'e_' + box.getAttribute('data-ident'), box.getAttribute('data-nom'), msgMoi(), true, 'mfFicheMsgRien');
+  const r = box.querySelector('.mfm-btn'); if (r && /Retour/.test(r.textContent)) r.remove();
+}
+function mfFicheMsgRien() {}
+// Notification « nouveau message » → ouvre la fiche de l'élève sur ses messages.
+function mfOuvrirFicheMessages(identifiant) {
+  const p = document.getElementById('mfn-pop'); if (p) p.remove();
+  const el = getMesEleves().find(e => e.identifiant === identifiant);
+  if (!el) { showPage('messages'); return; }
+  showPage('eleves');
+  setTimeout(function () {
+    const fiche = document.querySelector('.fiche[data-eleve-id="' + el.id + '"]'); if (!fiche) return;
+    if (!fiche.classList.contains('on')) toggleFiche(fiche.previousElementSibling);
+    setTimeout(function () { const b = document.getElementById('fmsg-' + el.id); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 400);
+  }, 200);
+}
 function toggleFiche(head) {
   const arrow = head.querySelector('.eleve-arrow');
   const fiche = head.nextElementSibling;
@@ -1299,9 +1324,11 @@ function toggleFiche(head) {
   // Fermer toutes les fiches
   document.querySelectorAll('.fiche').forEach(f => f.classList.remove('on'));
   document.querySelectorAll('.eleve-arrow').forEach(a => a.classList.remove('open'));
+  if (isOpen) mfFicheMsgVider();
   if (!isOpen) {
     fiche.classList.add('on');
     if (arrow) arrow.classList.add('open');
+    try { mfFicheMsgMonter(fiche); } catch (e) { console.warn('messages fiche:', e); }
     // Remplir le select jour si besoin
     const eleveId = parseInt(fiche.getAttribute('data-eleve-id'));
     const el = S.getArr('eleves').find(e => e.id === eleveId);
@@ -1997,6 +2024,7 @@ function renderListeMessages() {
   const ge = document.getElementById('gm-existants'); if (ge) ge.innerHTML = _msgGroupes.map(g => '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border);"><span>👥 <b>' + escHtml(g.nom) + '</b> (' + (g.membres || []).length + ' membres)</span><button onclick="supprimerGroupeMsg(\'' + g.id + '\')" style="background:transparent;border:1px solid var(--rouge);color:var(--rouge);padding:2px 7px;cursor:pointer;font-size:10px;">✕</button></div>').join('');
 }
 function ouvrirMsgProf(conv, titre) {
+  mfFicheMsgVider();
   document.getElementById('msg-liste').style.display = 'none';
   const ch = document.getElementById('msg-chat'); ch.style.display = 'block';
   mfmOuvrir('msg-chat', conv, titre, msgMoi(), true, 'renderListeMessages');
@@ -2444,7 +2472,7 @@ function mfmChoisirFichier(inp) {
 function mfmNotifierMessage(conv, texte) {
   if (!window.mfNotifEnvoyer || !profActif) return;
   var nom = profActif.nom || profActif.identifiant || 'Votre professeur';
-  var msg = '💬 Nouveau message de ' + nom + ' : « ' + String(texte).slice(0, 80) + ' » → ouvrez 💬 Messages';
+  var msg = '💬 Nouveau message de ' + nom + ' — touchez pour lire';
   var dest = [];
   if (conv.indexOf('e_') === 0) dest = [conv.slice(2)];
   else if (conv.indexOf('g_') === 0) { var g = (_msgGroupes || []).find(function(x) { return 'g_' + x.id === conv; }); dest = (g && g.membres) || []; }
@@ -2595,7 +2623,7 @@ function mfmMajBadges() {
     var h = '<div class="mfn-box"><div class="mfn-head"><span>🔔 Mes notifications</span><button class="mfn-x" onclick="document.getElementById(\'mfn-pop\').remove()">×</button></div>';
     if (!liste.length) h += '<p class="mfn-vide">Aucune notification pour le moment.</p>';
     liste.forEach(function(n){
-      h += '<div class="mfn-item' + (n.lu ? '' : ' mfn-new') + '">' + (n.lu ? '' : '<span class="mfn-tag">NOUVEAU</span>') +
+      h += '<div class="mfn-item' + (n.lu ? '' : ' mfn-new') + '"' + (n.type === 'message' && n.eleve ? ' style="cursor:pointer;" onclick="mfOuvrirFicheMessages(\'' + String(n.eleve).replace(/[^A-Za-z0-9_\-]/g, '') + '\')"' : '') + '>' + (n.lu ? '' : '<span class="mfn-tag">NOUVEAU</span>') +
         '<div class="mfn-msg">' + esc(n.msg || n.message || '') + '</div>' +
         (n.pdf ? '<div class="mfn-pdf">' + esc(n.pdf) + '</div>' : '') +
         '<div class="mfn-date">' + esc(n.date || '') + '</div></div>';

@@ -17890,8 +17890,8 @@ function mfmChoisirFichier(inp) {
 }
 // 6 déc. 2026 : un message de chat fait sonner une notification chez l'élève.
 function mfmNotifierMessage(conv, texte) {
-  if (!window.mfNotifEnvoyer || conv.indexOf('e_') !== 0) return;
-  window.mfNotifEnvoyer('eleve:' + conv.slice(2), '💬 Nouveau message de Manate : « ' + String(texte).slice(0, 80) + ' » → ouvrez 💬 Messages', 'message', 'Manate');
+  if (!window.saveNotifFirestore || conv.indexOf('e_') !== 0) return;
+  window.saveNotifFirestore({ id: Date.now(), type: 'message', msg: '💬 Nouveau message de Manate — touchez pour lire', de: 'Manate', date: new Date().toLocaleString('fr-FR'), lu: false, cible: 'eleve:' + conv.slice(2) });
 }
 async function mfmEnvoyer(conv) {
   var t = document.getElementById('mfm-txt'), texte = t.value.trim(), f = window._mfmPj;
