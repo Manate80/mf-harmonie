@@ -1860,7 +1860,7 @@ function mfEstApple() {
 // Essai limité aux comptes ELE_APPLE et ELE_ROMINA ; ne touche ni Android/Samsung ni les autres comptes.
 function mfIosAudioPlayback() {
   try {
-    if (!/^ELE[_-](APPLE|ROMINA)$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim())) return; // 6 déc. 2026 : + ELE_ROMINA
+    // 6 déc. 2026 : ouvert à tous les iPhone/iPad (avant : ELE_APPLE puis ELE_ROMINA seulement)
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!ios) return;
     if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; return; }
@@ -8760,7 +8760,8 @@ MFAUTO.tick = function () {
   if (document.hidden) return;
   var now = Date.now(), st = null, cid = null;
   Object.keys(consoleAudioEtat || {}).forEach(function (k) { var s = consoleAudioEtat[k]; if (s && s.run && s.ctx) { st = s; cid = k; } });
-  if (!st) { MFAUTO.ctxMem = null; return; }
+  if (!st) { MFAUTO.ctxMem = null; MFAUTO.bilanSansLecture(); return; }
+  MFAUTO.bilanSuivre(st, cid);
   var tous = Object.keys(st.audios || {}).map(function (i) { return st.audios[i]; }).filter(function (a) { return a && typeof a.paused === 'boolean'; });
   var A = tous.filter(function (a) { return !a.paused; }), causes = [], wt = performance.now(), m = MFAUTO.ctxMem;
   if (st.ctx.state !== 'running') causes.push('contexte audio ' + st.ctx.state);
@@ -8783,6 +8784,7 @@ MFAUTO.tick = function () {
   var tot = 0; Object.keys(st._nbRs || {}).forEach(function (k) { tot += st._nbRs[k] || 0; });
   MFAUTO.rs.push(tot); if (MFAUTO.rs.length > 21) MFAUTO.rs.shift();
   if (MFAUTO.rs.length > 15 && tot - MFAUTO.rs[0] >= 10) causes.push('boucle de repositionnements (' + (tot - MFAUTO.rs[0]) + ' en 20 s)');
+  MFAUTO.bilanCompter(st, causes);
   MFAUTO.anom.push({ t: now, c: causes }); MFAUTO.anom = MFAUTO.anom.filter(function (x) { return now - x.t <= 15000; });
   var mauvaises = MFAUTO.anom.filter(function (x) { return x.c.length; });
   if (mauvaises.length >= 5 || causes.some(function (c) { return /^boucle/.test(c); })) {
@@ -8790,6 +8792,56 @@ MFAUTO.tick = function () {
     MFAUTO.envoyer(st, cid, Object.keys(vues).map(function (k) { return vues[k]; }), mauvaises.length);
   }
 };
+/* ══ BILAN SON À CHAQUE UTILISATION (6 déc. 2026, tous les élèves) ══
+   Après chaque écoute d'au moins 30 s (fin = 30 s sans lecture, changement de chanson ou appli quittée),
+   un court bilan part vers l'admin, que le son ait été bon ou mauvais. Il ne déclenche PAS d'alarme
+   (cible « admin-bilan ») : l'admin le récupère avec le bouton « 📋 Rapports son ». 6 bilans max par session. */
+MFAUTO.sess = null;
+MFAUTO.bilanSuivre = function (st, cid) {
+  var s = MFAUTO.sess;
+  if (s && s.cid !== cid) { MFAUTO.bilanEnvoyer(); s = null; }
+  if (!s) s = MFAUTO.sess = { cid: cid, t0: Date.now(), sec: 0, mauv: 0, causes: {}, driftMax: 0, ton: [], tonDebut: null, notes: !!st.modeNotes, moteurB: false };
+  s.derLecture = Date.now();
+  if (st._bActif) s.moteurB = true;
+  if (st._enChangementNote) { if (!s.tonDebut) s.tonDebut = Date.now(); }
+  else if (s.tonDebut) { s.ton.push((Date.now() - s.tonDebut) / 1000); s.tonDebut = null; }
+};
+MFAUTO.bilanCompter = function (st, causes) {
+  var s = MFAUTO.sess; if (!s) return;
+  if (!st._enChangementNote) s.sec++;
+  if (causes.length) { s.mauv++; causes.forEach(function (c) { var k = c.replace(/\s*\(.*\)$/, ''); s.causes[k] = (s.causes[k] || 0) + 1; }); }
+  try {
+    var A = Object.keys(st.audios || {}).map(function (i) { return st.audios[i]; }).filter(function (a) { return a && !a.paused; });
+    if (A.length > 1) { var p = A.map(function (a) { return a.currentTime; }); s.driftMax = Math.max(s.driftMax, (Math.max.apply(null, p) - Math.min.apply(null, p)) * 1000); }
+    var tot = 0; Object.keys(st._nbRs || {}).forEach(function (k) { tot += st._nbRs[k] || 0; }); s.rs = Math.max(s.rs || 0, tot);
+  } catch (e) {}
+};
+MFAUTO.bilanSansLecture = function () { var s = MFAUTO.sess; if (s && Date.now() - (s.derLecture || 0) > 30000) MFAUTO.bilanEnvoyer(); };
+MFAUTO.bilanEnvoyer = function () {
+  var s = MFAUTO.sess; MFAUTO.sess = null;
+  if (!s || s.sec < 30) return;
+  var nb = 0; try { nb = parseInt(sessionStorage.getItem('mfbilan_n') || '0', 10) || 0; } catch (e) {}
+  if (nb >= 6) return;
+  try { sessionStorage.setItem('mfbilan_n', String(nb + 1)); } catch (e) {}
+  try {
+    var e = eleveActif || {}, c = navigator.connection || {}, o = MFAUTO.appareil || MFAUTO.infoSync(), L = [];
+    var nom = e.nom || e.identifiant || 'Élève', pct = Math.round(s.mauv * 100 / Math.max(1, s.sec));
+    var verdict = (s.mauv === 0) ? '✅ SON BON' : (pct < 5 ? '🟡 SON CORRECT (petits soucis)' : '🔴 SON MAUVAIS');
+    var hms = function (t) { return new Date(t).toLocaleTimeString('fr-FR'); };
+    L.push('═══ BILAN SON · ' + (e.identifiant || '?') + ' · ' + new Date().toLocaleString('fr-FR') + ' ═══');
+    L.push(verdict + ' · écoute ' + Math.round(s.sec / 60 * 10) / 10 + ' min · secondes anormales : ' + s.mauv + ' (' + pct + ' %)');
+    L.push('Appareil : ' + MFAUTO.libelle());
+    L.push('Réseau : ' + (c.effectiveType || '?') + (c.downlink != null ? ' · ' + c.downlink + ' Mbit/s' : '') + (c.saveData ? ' · économie de données' : ''));
+    L.push('Chanson : ' + s.cid + ' · mode : ' + (s.notes ? 'tonalités par fichiers' : 'calcul en direct') + (s.moteurB ? ' · moteur synchronisé utilisé' : ''));
+    L.push('Écart max entre pistes : ' + Math.round(s.driftMax) + ' ms · repositionnements : ' + (s.rs || 0) + ' · mémoire pistes : ' + Math.round(((window.MFBLOB && MFBLOB.total) || 0) / 1048576) + ' Mo');
+    if (s.ton.length) L.push('Changements de tonalité : ' + s.ton.length + ' · attente : ' + s.ton.map(function (x) { return x.toFixed(1) + ' s'; }).join(', '));
+    var ks = Object.keys(s.causes); if (ks.length) L.push('Problèmes : ' + ks.map(function (k) { return k + ' ×' + s.causes[k] + ' s'; }).join(' · '));
+    var act = MFAUTO.actions.filter(function (x) { return x.t >= s.t0; }).slice(-20);
+    if (act.length) { L.push('Actions :'); act.forEach(function (x) { L.push(' ' + hms(x.t) + '  ' + String(x.x).replace(/ · avant : .*/, '')); }); }
+    if (window.mfNotifEnvoyer) window.mfNotifEnvoyer('admin-bilan', L.join('\n'), 'bilan', nom);
+  } catch (err) { console.warn('MFAUTO.bilanEnvoyer:', err); }
+};
+document.addEventListener('visibilitychange', function () { try { if (document.hidden) MFAUTO.bilanEnvoyer(); } catch (e) {} });
 MFAUTO.envoyer = async function (st, cid, causes, nbSec) {
   var now = Date.now(), nb = 0;
   try { nb = parseInt(sessionStorage.getItem('mfauto_n') || '0', 10) || 0; } catch (e) {}
