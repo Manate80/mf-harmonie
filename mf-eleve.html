@@ -1235,6 +1235,7 @@ window.mfConnexionServeur = async function(identifiant, code) {
     window.mfConnexionServeurEtat = 'OK';
     return true;
   } catch (e) { window.mfConnexionServeurEtat = 'échec (' + (e && (e.code || e.name || e.message) || e) + ')'; return false; }
+  finally { try { if (window.mfConnexionServeurEtat) sessionStorage.setItem('mf_conn_serveur', window.mfConnexionServeurEtat + ' · ' + new Date().toLocaleTimeString('fr-FR')); } catch (e) {} }
 };
 window.mfDeconnexionServeur = async function() {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
@@ -8525,7 +8526,7 @@ async function mfRapportDiagnostic() {
     L.push('Firebase renvoie : ' + snap.total + ' chansons (avec Basique ' + snap.bq + ', Starter ' + snap.st + ', Immersion ' + snap.im + ')');
   } catch(x) { L.push('Firebase : lecture impossible (' + (x && x.code || x && x.message || x) + ')'); }
   L.push('Navigateur : ' + (navigator.userAgent || '').slice(0, 90));
-  try { if (window.mfEtatConnexionFirebase) L.push('Connexion Firebase : ' + window.mfEtatConnexionFirebase() + (window.mfConnexionServeurEtat ? ' · serveur : ' + window.mfConnexionServeurEtat : '')); } catch(x) {}
+  try { if (window.mfEtatConnexionFirebase) L.push('Connexion Firebase : ' + window.mfEtatConnexionFirebase() + (function(){ var s = window.mfConnexionServeurEtat; try { s = s || sessionStorage.getItem('mf_conn_serveur'); } catch(e) {} return s ? ' · serveur : ' + s : ' · serveur : pas essayé'; })()); } catch(x) {}
   try { if (mfDiagAutorise()) L.push('\n' + await MFPERF.rapport('gen')); } catch(x) { L.push('Perf : erreur rapport ' + x); }
   return L.join('\n');
 }
