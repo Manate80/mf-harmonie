@@ -630,13 +630,13 @@ window.mfAttendreAuth = function() {
 // 6 déc. 2026 : on garde la vraie connexion de ELE_SAMSUNG (test) ; tout autre cas = anonyme comme avant.
 authFB.authStateReady().then(() => {
   const u = authFB.currentUser;
-  if (!u || (!u.isAnonymous && !/^(ELE|ABO)_/.test(u.uid))) return signInAnonymously(authFB);
+  if (!u || (!u.isAnonymous && !/^(ELE|ABO|PROF)_/.test(u.uid))) return signInAnonymously(authFB);
 }).catch(e => console.warn('Connexion Firebase anonyme échouée:', e));
 
 // ══ VRAIE CONNEXION (vérifiée par le serveur, fonction mfConnexion) — essai ELE_SAMSUNG seulement ══
 // En cas d'échec (réseau, serveur), on continue comme avant : l'élève n'est jamais bloqué.
 // 6 déc. 2026 (étape 2) : ouvert à tous les élèves (ELE_) et abonnés (ABO_).
-window.mfConnexionServeurAutorisee = function(id) { return /^(ELE|ABO)_/.test(String(id || '').trim().toUpperCase()); };
+window.mfConnexionServeurAutorisee = function(id) { return /^(ELE|ABO|PROF)_/.test(String(id || '').trim().toUpperCase()); };
 // Si le serveur échoue alors qu'un AUTRE compte est encore connecté sur l'appareil : on repasse en anonyme.
 window._mfQuitterAutreCompte = async function(identifiant) {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous && u.uid !== String(identifiant || '').trim().toUpperCase()) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
@@ -1363,7 +1363,7 @@ async function seConnecter(){
   // Ne bloquer sur attente que pour élèves et abonnés, pas les profs
   if(utilisateur.type!=='prof'&&(u.statut==='En attente de confirmation'||u.statut==='En attente de validation')){document.getElementById('conn-pending').style.display='block';return;}
   // Essai ELE_SAMSUNG : vraie connexion vérifiée par le serveur (sans jamais bloquer)
-  if(utilisateur.type!=='prof'&&window.mfConnexionServeurAutorisee&&window.mfConnexionServeurAutorisee(id)){
+  if(window.mfConnexionServeurAutorisee&&window.mfConnexionServeurAutorisee(id)){
     if(btn){btn.disabled=true;btn.textContent='Connexion...';}
     await window.mfConnexionServeur(id,code);
     if(btn){btn.disabled=false;btn.textContent='Se connecter →';}

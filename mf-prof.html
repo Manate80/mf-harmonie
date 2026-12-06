@@ -782,7 +782,7 @@ function mfProgSave(id){
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, doc, getDoc, updateDoc, setDoc, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCtkD4TNWp_oVEAY0bi6KEhBHInn0cD7Go",
@@ -805,7 +805,39 @@ window.mfAuthAttendre = new Promise((resolve) => {
 window.mfAttendreAuth = function() {
   return window.mfAuthPret ? Promise.resolve() : Promise.race([window.mfAuthAttendre, new Promise(r => setTimeout(r, 4000))]);
 };
-signInAnonymously(authFB).catch(e => console.warn('Connexion Firebase anonyme échouée:', e));
+// ══ VRAIE CONNEXION PROF (étape 3) — vérifiée par le serveur (fonction mfConnexion) ══
+// Garde la vraie connexion au rechargement ; en cas d'échec du serveur, on continue comme avant (anonyme).
+authFB.authStateReady().then(() => {
+  const u = authFB.currentUser;
+  if (!u || (!u.isAnonymous && !/^(ELE|ABO|PROF)_/.test(u.uid))) return signInAnonymously(authFB);
+}).catch(e => console.warn('Connexion Firebase anonyme échouée:', e));
+window.mfConnexionServeur = async function(identifiant, code) {
+  let etat;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch('https://us-central1-mf-harmonie-des-iles.cloudfunctions.net/mfConnexion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ data: { identifiant, code } })
+    });
+    clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.result || !j.result.jeton) etat = 'refusée (' + ((j.error && j.error.message) || r.status) + ')';
+    else { await signInWithCustomToken(authFB, j.result.jeton); window.mfAuthPret = true; etat = 'OK'; }
+  } catch (e) { etat = 'échec (' + (e && (e.code || e.name || e.message) || e) + ')'; }
+  if (etat !== 'OK') {
+    try { const u = authFB.currentUser; if (u && !u.isAnonymous && u.uid !== String(identifiant || '').trim().toUpperCase()) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
+  }
+  try { sessionStorage.setItem('mf_conn_serveur', etat + ' · ' + new Date().toLocaleTimeString('fr-FR')); } catch (e) {}
+  return etat === 'OK';
+};
+window.mfDeconnexionServeur = async function() {
+  try { const u = authFB.currentUser; if (u && !u.isAnonymous) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
+};
+window.mfEtatConnexionFirebase = function() {
+  const u = authFB.currentUser;
+  let s = ''; try { s = sessionStorage.getItem('mf_conn_serveur') || ''; } catch (e) {}
+  return (!u ? 'aucune' : (u.isAnonymous ? 'anonyme' : u.uid + ' ✅')) + (s ? ' · serveur : ' + s : '');
+};
 
 // Notification du prof vers l'admin — collection dédiée notifications_admin
 window.saveNotifAdminFirestore = async function(notif) {
@@ -978,6 +1010,7 @@ async function seConnecter() {
   if (prof.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   if (prof.statut === 'En attente de validation') { document.getElementById('login-pending').style.display = 'block'; return; }
 
+  if (window.mfConnexionServeur && await window.mfConnexionServeur(id, code)) setTimeout(() => { try { toast('🔐 Connexion sécurisée ✅'); } catch(e) {} }, 1500);
   profActif = prof;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: id }));
   lancerApp();
@@ -990,6 +1023,7 @@ function seDeconnecter() {
   try { if (window.MFN) MFN.arreter(); } catch(e) {}
   stopMetro();
   localStorage.removeItem(SESSION_KEY);
+  try { if (window.mfDeconnexionServeur) window.mfDeconnexionServeur(); } catch(e) {}
   profActif = null;
   document.getElementById('app').classList.remove('on');
   document.getElementById('login-screen').classList.remove('hidden');
