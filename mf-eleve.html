@@ -8793,7 +8793,7 @@ MFAUTO.tick = function () {
   }
 };
 /* ══ BILAN SON À CHAQUE UTILISATION (6 déc. 2026, tous les élèves) ══
-   Après chaque écoute d'au moins 30 s (fin = 30 s sans lecture, changement de chanson ou appli quittée),
+   Après chaque écoute d'au moins 10 s de son (fin = 10 s sans lecture, changement de chanson ou appli quittée),
    un court bilan part vers l'admin, que le son ait été bon ou mauvais. Il ne déclenche PAS d'alarme
    (cible « admin-bilan ») : l'admin le récupère avec le bouton « 📋 Rapports son ». 6 bilans max par session. */
 MFAUTO.sess = null;
@@ -8816,10 +8816,10 @@ MFAUTO.bilanCompter = function (st, causes) {
     var tot = 0; Object.keys(st._nbRs || {}).forEach(function (k) { tot += st._nbRs[k] || 0; }); s.rs = Math.max(s.rs || 0, tot);
   } catch (e) {}
 };
-MFAUTO.bilanSansLecture = function () { var s = MFAUTO.sess; if (s && Date.now() - (s.derLecture || 0) > 30000) MFAUTO.bilanEnvoyer(); };
+MFAUTO.bilanSansLecture = function () { var s = MFAUTO.sess; if (s && Date.now() - (s.derLecture || 0) > 10000) MFAUTO.bilanEnvoyer(); };
 MFAUTO.bilanEnvoyer = function () {
   var s = MFAUTO.sess; MFAUTO.sess = null;
-  if (!s || s.sec < 30) return;
+  if (!s || s.sec < 10) return;
   var nb = 0; try { nb = parseInt(sessionStorage.getItem('mfbilan_n') || '0', 10) || 0; } catch (e) {}
   if (nb >= 6) return;
   try { sessionStorage.setItem('mfbilan_n', String(nb + 1)); } catch (e) {}
