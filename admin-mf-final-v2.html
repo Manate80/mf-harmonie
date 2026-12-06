@@ -17784,7 +17784,7 @@ function mfArreterLectures(){
 </style>
 <script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, query, where, onSnapshot, addDoc, getDocs, deleteDoc, doc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, query, where, onSnapshot, addDoc, getDocs, deleteDoc, doc, setDoc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 const _app = getApp("mf-admin");
 const _db = getFirestore(_app);
@@ -17807,6 +17807,7 @@ window.mfMsgAPI = {
   },
   async envoyer(m) { return addDoc(collection(_db, 'messages'), { ...m, ts: Date.now() }); },
   async supprimer(id) { return deleteDoc(doc(_db, 'messages', id)); },
+  async masquer(id, cle) { return updateDoc(doc(_db, 'messages', id), { caches: arrayUnion(cle) }); },
   async uploader(file, conv) {
     if (file.size > MAX_PJ) throw new Error('Fichier trop lourd (25 Mo maximum)');
     const nom = String(file.name).replace(/[^\w.\-]+/g, '_');
@@ -17869,13 +17870,15 @@ function mfmOuvrir(boxId, conv, titre, moi, peutSupprimer, retourFn) {
       var fil = document.getElementById('mfm-fil'); if (!fil) return;
       if (!liste) { fil.innerHTML = '<div style="text-align:center;color:#e67e22;font-size:12px;padding:10px;">⚠ Messagerie indisponible (règles Firebase à autoriser).</div>'; return; }
       if (!liste.length) { fil.innerHTML = '<div style="text-align:center;opacity:.6;font-size:12px;padding:14px;">Aucun message. Écrivez le premier 👋</div>'; return; }
-      fil.innerHTML = liste.map(function (m) {
+      var _cle = mfmCleMoi(); var vis = liste.filter(function (m) { return !(Array.isArray(m.caches) && m.caches.indexOf(_cle) >= 0); });
+      if (!vis.length) { fil.innerHTML = '<div style="text-align:center;opacity:.6;font-size:12px;padding:14px;">Aucun message. Écrivez le premier 👋</div>'; }
+      else fil.innerHTML = vis.map(function (m) {
         var mien = m.role === MFMSG.moi.role && m.auteur === MFMSG.moi.nom;
         return '<div style="display:flex;justify-content:' + (mien ? 'flex-end' : 'flex-start') + ';margin:6px 0;">' +
           '<div style="max-width:84%;padding:8px 10px;border-radius:10px;background:' + (mien ? 'var(--msg-accent-bg)' : 'rgba(255,255,255,.06)') + ';border:1px solid ' + (mien ? 'var(--msg-accent)' : 'var(--border,#333)') + ';font-size:13px;line-height:1.45;">' +
           '<div style="font-size:11px;font-weight:700;color:var(--msg-accent);">' + mfmEsc(m.auteur) + (m.role === 'prof' ? ' · prof' : '') + '</div>' +
           (m.texte ? '<div style="white-space:pre-wrap;word-break:break-word;">' + mfmLiens(m.texte) + '</div>' : '') + mfmPj(m.pj) +
-          '<div style="font-size:10px;opacity:.55;margin-top:3px;text-align:right;">' + mfmHeure(m.ts) + (window._mfmSupp ? ' <span onclick="mfmSupprimer(\'' + m.id + '\')" style="cursor:pointer;color:#e74c3c;">🗑</span>' : '') + '</div></div></div>';
+          '<div style="font-size:10px;opacity:.55;margin-top:3px;text-align:right;">' + mfmHeure(m.ts) + ' <span onclick="mfmSupprimer(\'' + m.id + '\',' + (mien ? 'true' : 'false') + ')" style="cursor:pointer;color:#e74c3c;">🗑</span>' + '</div></div></div>';
       }).join('');
       fil.scrollTop = fil.scrollHeight;
       var dernier = liste[liste.length - 1].ts || Date.now(); mfmLuSet(conv, dernier); MFMSG.nonLus[conv] = 0; mfmMajBadges();
@@ -17905,7 +17908,26 @@ async function mfmEnvoyer(conv) {
   } catch (e) { alert('Envoi impossible : ' + (e && e.message ? e.message : e)); }
   if (btn) { btn.disabled = false; btn.textContent = 'Envoyer'; }
 }
-async function mfmSupprimer(id) { if (confirm('Supprimer ce message pour tout le monde ?')) { try { await mfmApi().supprimer(id); } catch (e) { alert('Suppression impossible'); } } }
+// 6 déc. 2026 : 🗑 = choix « pour moi » (tout message) ou « pour tout le monde » (ses propres messages seulement).
+function mfmCleMoi() { var m = MFMSG.moi || {}; return String(m.role || '') + ':' + String(m.nom || ''); }
+function mfmSupprimer(id, mien) {
+  var old = document.getElementById('mfm-supp-pop'); if (old) old.remove();
+  var d = document.createElement('div'); d.id = 'mfm-supp-pop';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;';
+  var b = 'display:block;width:100%;margin:6px 0;padding:11px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;font-size:14px;cursor:pointer;';
+  d.innerHTML = '<div style="background:#15130d;border:1px solid #444;border-radius:12px;padding:16px;width:min(86vw,320px);font-family:inherit;">' +
+    '<div style="font-weight:700;margin-bottom:8px;color:#fff;">Supprimer ce message ?</div>' +
+    '<button data-a="moi" style="' + b + '">🙈 Supprimer pour moi</button>' +
+    (mien ? '<button data-a="tous" style="' + b + 'border-color:#e74c3c;color:#e74c3c;">🗑 Supprimer pour tout le monde</button>' : '') +
+    '<button data-a="non" style="' + b + 'opacity:.7;">Annuler</button></div>';
+  d.onclick = async function (ev) {
+    var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
+    if (!a && ev.target !== d) return; d.remove(); if (!a || a === 'non') return;
+    try { if (a === 'tous' && mien) await mfmApi().supprimer(id); else await mfmApi().masquer(id, mfmCleMoi()); }
+    catch (e) { alert('Suppression impossible'); }
+  };
+  document.body.appendChild(d);
+}
 /* Surveille des conversations pour la pastille « non lu » */
 function mfmSurveiller(convs, moi, onBadge) {
   var go = function () {
