@@ -1857,10 +1857,10 @@ function mfEstApple() {
 }
 // iPhone : le moteur audio avancé (Web Audio) est coupé par l'interrupteur de silence du téléphone.
 // On demande à iOS de traiter le son comme une lecture (« playback »), qui ignore cet interrupteur.
-// Essai limité pour l'instant au compte test ELE_APPLE ; ne touche ni Android/Samsung ni les autres comptes.
+// Essai limité aux comptes ELE_APPLE et ELE_ROMINA ; ne touche ni Android/Samsung ni les autres comptes.
 function mfIosAudioPlayback() {
   try {
-    if (!/^ELE[_-]APPLE$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim())) return;
+    if (!/^ELE[_-](APPLE|ROMINA)$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim())) return; // 6 déc. 2026 : + ELE_ROMINA
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!ios) return;
     if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; return; }
