@@ -2178,6 +2178,7 @@ function _consoleAudioAppliquerNote(cid) {
       if (repartie || jeton !== st._jetonNote) return;
       repartie = true;
       st._enChangementNote = false;
+      _mfPrechargerVoisines(st); // repart autour de la nouvelle tonalité (ELE_SAMSUNG)
       _consoleAudioAppliquerParams(st);
       st.posMusicaleBase = pos; st.posMusicaleBaseTime = performance.now(); st._dernierRefAudio = pos;
       if (etaitEnLecture && st.run) {
@@ -2298,6 +2299,62 @@ function _mfAssignerSrc(st, a, url, surProgres) {
     if (jeton !== a._mfJ) return;
     a.src = obj || url; a.load();
   });
+}
+
+/* ══ PRÉCHARGEMENT DES TONALITÉS VOISINES (6 déc. 2026 — compte ELE_SAMSUNG seulement pour l'instant) ══
+   Une fois la chanson chargée, on télécharge en arrière-plan les fichiers des tonalités proches
+   (+1, -1, +2, -2…) pour que la transposition devienne quasi instantanée (fichier déjà en mémoire).
+   Un fichier à la fois ; pause dès que l'élève change lui-même de tonalité (sa demande passe en premier).
+   Portée : ±4 en wifi/4G, ±2 en 3G ou en mode économie de données, ±3 sur iPhone (mémoire). */
+function _mfPrechargeVoisinesAutorise() {
+  try { return /^ELE[_-]SAMSUNG$/i.test(String((eleveActif && eleveActif.identifiant) || '').trim()); } catch (e) { return false; }
+}
+function _mfPorteeVoisines() {
+  try {
+    const c = navigator.connection || {};
+    if (c.saveData) return 2;
+    if (/^(slow-2g|2g|3g)$/.test(String(c.effectiveType || ''))) return 2;
+    if (mfEstApple()) return 3;
+  } catch (e) {}
+  return 4;
+}
+function _mfPrechargerVoisines(st) {
+  try {
+    if (!st || !st.modeNotes || !mfPrechargeActif() || !_mfPrechargeVoisinesAutorise()) return;
+    if (st._prechActif) { st._prechRelance = true; return; } // déjà en cours : il repartira autour de la nouvelle tonalité
+    st._prechActif = true; st._prechRelance = false;
+    const attendre = ms => new Promise(r => setTimeout(r, ms));
+    const vivant = () => consoleAudioEtat[st._cid] === st;
+    const occupe = () => st._enChangementNote || st._dlEnCours > 0;
+    (async () => {
+      try {
+        for (;;) {
+          // On attend que la chanson (ou la tonalité demandée par l'élève) soit entièrement chargée
+          while (vivant() && (occupe() || Object.keys(st.notesUrls).some(i => st.audios[i] && !st.prets[i] && !st.echecs[i]))) await attendre(1500);
+          if (!vivant()) return;
+          st._prechRelance = false;
+          const n = _mfPorteeVoisines(), centre = st.transpo, liste = [];
+          for (let k = 1; k <= n; k++) [centre + k, centre - k].forEach(t => { if (t >= -5 && t <= 6) liste.push(t); });
+          let nb = 0, octets = 0; const t0 = performance.now();
+          for (const t of liste) {
+            const note = _TON_NOTES[(st.cleIdx + t + 120) % 12];
+            for (const i of Object.keys(st.notesUrls)) {
+              while (vivant() && occupe()) await attendre(1500);
+              if (!vivant() || st._prechRelance) break;
+              if (MFBLOB.total > MFBLOB.max - 10 * 1048576) { _mfBLog('📦 préchargement des tonalités arrêté : mémoire pleine (' + Math.round(MFBLOB.total / 1048576) + ' Mo)'); return; }
+              const url = _tonUrlPourNote(st, i, note);
+              if (!url || MFBLOB.map.has(url)) continue;
+              try { await _mfBlobUrl(url); nb++; const e = MFBLOB.map.get(url); if (e) octets += e.taille; } catch (e) {}
+            }
+            if (!vivant() || st._prechRelance) break;
+          }
+          if (nb) _mfBLog('📦 tonalités voisines préchargées (±' + n + ' autour de ' + _tonNoteCourante(st) + ') : ' + nb + ' fichier(s), ' + Math.round(octets / 1048576) + ' Mo en ' + Math.round((performance.now() - t0) / 1000) + ' s');
+          if (!vivant() || !st._prechRelance) return;
+        }
+      } catch (e) { console.warn('Préchargement des tonalités :', e); }
+      finally { st._prechActif = false; }
+    })();
+  } catch (e) { if (st) st._prechActif = false; }
 }
 
 async function consoleAudioInit(uid, suffix, c) {
@@ -2468,6 +2525,7 @@ async function consoleAudioInit(uid, suffix, c) {
   if (st.modeNotes) {
     _consoleAudioAppliquerParams(st);
     [0, 600].forEach(d => setTimeout(() => _consoleAudioMajLabelTranspo(cid), d));
+    _mfPrechargerVoisines(st); // ELE_SAMSUNG : tonalités voisines en arrière-plan
   }
 }
 
