@@ -2318,6 +2318,21 @@ function _mfPorteeVoisines() {
   } catch (e) {}
   return 4;
 }
+// Mémoire pleine : on retire les fichiers des AUTRES chansons (les plus anciens d'abord), jamais ceux de la chanson
+// ouverte ni un fichier en cours de lecture, jusqu'à retrouver ~30 Mo de place.
+function _mfBlobLibererAutres(st) {
+  try {
+    const garder = new Set();
+    Object.keys(st.notesUrls || {}).forEach(i => Object.values(st.notesUrls[i] || {}).forEach(u => garder.add(u)));
+    Object.values(st.urlsBase || {}).forEach(u => garder.add(u));
+    for (const [u, e] of MFBLOB.map) {
+      if (MFBLOB.total <= MFBLOB.max - 30 * 1048576) break;
+      if (garder.has(u) || _mfBlobEnUsage(e.obj)) continue;
+      MFBLOB.map.delete(u); MFBLOB.total -= e.taille;
+      try { URL.revokeObjectURL(e.obj); } catch (x) {}
+    }
+  } catch (e) {}
+}
 function _mfPrechargerVoisines(st) {
   try {
     if (!st || !st.modeNotes || !mfPrechargeActif() || !_mfPrechargeVoisinesAutorise()) return;
@@ -2341,6 +2356,7 @@ function _mfPrechargerVoisines(st) {
             for (const i of Object.keys(st.notesUrls)) {
               while (vivant() && occupe()) await attendre(1500);
               if (!vivant() || st._prechRelance) break;
+              if (MFBLOB.total > MFBLOB.max - 10 * 1048576) _mfBlobLibererAutres(st); // libère d'abord les fichiers des autres chansons
               if (MFBLOB.total > MFBLOB.max - 10 * 1048576) { _mfBLog('📦 préchargement des tonalités arrêté : mémoire pleine (' + Math.round(MFBLOB.total / 1048576) + ' Mo)'); return; }
               const url = _tonUrlPourNote(st, i, note);
               if (!url || MFBLOB.map.has(url)) continue;
