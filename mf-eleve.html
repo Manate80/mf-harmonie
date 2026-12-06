@@ -8742,6 +8742,7 @@ MFAUTO.rappelSilence = function () {
 };
 MFAUTO.demarrer = function () {
   if (MFAUTO.actif) return; MFAUTO.actif = true;
+  setTimeout(function () { try { MFAUTO.bilanRattrapage(); } catch (e) {} }, 5000);
   MFAUTO.infoAsync();
   [['consoleAudioPlay', '▶ LECTURE'], ['consoleAudioPause', '⏸ PAUSE'], ['consoleAudioSeekRel', '⏩ SAUT (secondes)'], ['consoleAudioTranspo', '🎼 TRANSPOSITION (demi-tons)'], ['consoleAudioTranspoReset', '🎼 TRANSPOSITION remise à 0'], ['consoleAudioBpm', '🥁 VITESSE (BPM)'], ['consoleAudioBpmReset', '🥁 VITESSE remise à 100 %'], ['consoleAudioArreterTout', '⏹ ARRÊT général']].forEach(function (x) {
     var o = window[x[0]]; if (typeof o !== 'function' || o._mfAuto) return;
@@ -8809,6 +8810,7 @@ MFAUTO.bilanSuivre = function (st, cid) {
 MFAUTO.bilanCompter = function (st, causes) {
   var s = MFAUTO.sess; if (!s) return;
   if (!st._enChangementNote) s.sec++;
+  MFAUTO.bilanSauver();
   if (causes.length) { s.mauv++; causes.forEach(function (c) { var k = c.replace(/\s*\(.*\)$/, ''); s.causes[k] = (s.causes[k] || 0) + 1; }); }
   try {
     var A = Object.keys(st.audios || {}).map(function (i) { return st.audios[i]; }).filter(function (a) { return a && !a.paused; });
@@ -8817,29 +8819,60 @@ MFAUTO.bilanCompter = function (st, causes) {
   } catch (e) {}
 };
 MFAUTO.bilanSansLecture = function () { var s = MFAUTO.sess; if (s && Date.now() - (s.derLecture || 0) > 10000) MFAUTO.bilanEnvoyer(); };
+MFAUTO.bilanTexte = function (s, nom) {
+  var e = eleveActif || {}, c = navigator.connection || {}, L = [];
+  var pct = Math.round(s.mauv * 100 / Math.max(1, s.sec));
+  var verdict = (s.mauv === 0) ? '✅ SON BON' : (pct < 5 ? '🟡 SON CORRECT (petits soucis)' : '🔴 SON MAUVAIS');
+  var hms = function (t) { return new Date(t).toLocaleTimeString('fr-FR'); };
+  L.push('═══ BILAN SON · ' + (e.identifiant || '?') + ' · ' + new Date().toLocaleString('fr-FR') + ' ═══');
+  L.push(verdict + ' · écoute ' + Math.round(s.sec / 60 * 10) / 10 + ' min · secondes anormales : ' + s.mauv + ' (' + pct + ' %)');
+  L.push('Appareil : ' + MFAUTO.libelle());
+  L.push('Réseau : ' + (c.effectiveType || '?') + (c.downlink != null ? ' · ' + c.downlink + ' Mbit/s' : '') + (c.saveData ? ' · économie de données' : ''));
+  L.push('Chanson : ' + s.cid + ' · mode : ' + (s.notes ? 'tonalités par fichiers' : 'calcul en direct') + (s.moteurB ? ' · moteur synchronisé utilisé' : ''));
+  L.push('Écart max entre pistes : ' + Math.round(s.driftMax) + ' ms · repositionnements : ' + (s.rs || 0) + ' · mémoire pistes : ' + Math.round(((window.MFBLOB && MFBLOB.total) || 0) / 1048576) + ' Mo');
+  var ton = s.ton.slice(); if (s.tonDebut) ton.push((Date.now() - s.tonDebut) / 1000);
+  if (ton.length) L.push('Changements de tonalité : ' + ton.length + ' · attente : ' + ton.map(function (x) { return x.toFixed(1) + ' s'; }).join(', ') + (s.tonDebut ? ' (dernier encore en cours)' : ''));
+  var ks = Object.keys(s.causes); if (ks.length) L.push('Problèmes : ' + ks.map(function (k) { return k + ' ×' + s.causes[k] + ' s'; }).join(' · '));
+  var act = MFAUTO.actions.filter(function (x) { return x.t >= s.t0; }).slice(-20);
+  if (act.length) { L.push('Actions :'); act.forEach(function (x) { L.push(' ' + hms(x.t) + '  ' + String(x.x).replace(/ · avant : .*/, '')); }); }
+  return L.join('\n');
+};
+// Copie de secours sur le téléphone, mise à jour toutes les 5 s : si l'élève ferme l'onglet ou l'appli
+// avant que le bilan parte, il est envoyé automatiquement à la prochaine ouverture du site.
+MFAUTO.bilanSauver = function () {
+  try {
+    var s = MFAUTO.sess; if (!s || s.sec < 10) return;
+    if (s._sauve && Date.now() - s._sauve < 5000) return; s._sauve = Date.now();
+    var e = eleveActif || {}, nom = e.nom || e.identifiant || 'Élève';
+    localStorage.setItem('mfbilan_attente', JSON.stringify({ nom: nom, txt: MFAUTO.bilanTexte(s, nom) }));
+  } catch (x) {}
+};
 MFAUTO.bilanEnvoyer = function () {
   var s = MFAUTO.sess; MFAUTO.sess = null;
   if (!s || s.sec < 10) return;
   var nb = 0; try { nb = parseInt(sessionStorage.getItem('mfbilan_n') || '0', 10) || 0; } catch (e) {}
-  if (nb >= 6) return;
+  if (nb >= 6) { try { localStorage.removeItem('mfbilan_attente'); } catch (e) {} return; }
   try { sessionStorage.setItem('mfbilan_n', String(nb + 1)); } catch (e) {}
   try {
-    var e = eleveActif || {}, c = navigator.connection || {}, o = MFAUTO.appareil || MFAUTO.infoSync(), L = [];
-    var nom = e.nom || e.identifiant || 'Élève', pct = Math.round(s.mauv * 100 / Math.max(1, s.sec));
-    var verdict = (s.mauv === 0) ? '✅ SON BON' : (pct < 5 ? '🟡 SON CORRECT (petits soucis)' : '🔴 SON MAUVAIS');
-    var hms = function (t) { return new Date(t).toLocaleTimeString('fr-FR'); };
-    L.push('═══ BILAN SON · ' + (e.identifiant || '?') + ' · ' + new Date().toLocaleString('fr-FR') + ' ═══');
-    L.push(verdict + ' · écoute ' + Math.round(s.sec / 60 * 10) / 10 + ' min · secondes anormales : ' + s.mauv + ' (' + pct + ' %)');
-    L.push('Appareil : ' + MFAUTO.libelle());
-    L.push('Réseau : ' + (c.effectiveType || '?') + (c.downlink != null ? ' · ' + c.downlink + ' Mbit/s' : '') + (c.saveData ? ' · économie de données' : ''));
-    L.push('Chanson : ' + s.cid + ' · mode : ' + (s.notes ? 'tonalités par fichiers' : 'calcul en direct') + (s.moteurB ? ' · moteur synchronisé utilisé' : ''));
-    L.push('Écart max entre pistes : ' + Math.round(s.driftMax) + ' ms · repositionnements : ' + (s.rs || 0) + ' · mémoire pistes : ' + Math.round(((window.MFBLOB && MFBLOB.total) || 0) / 1048576) + ' Mo');
-    if (s.ton.length) L.push('Changements de tonalité : ' + s.ton.length + ' · attente : ' + s.ton.map(function (x) { return x.toFixed(1) + ' s'; }).join(', '));
-    var ks = Object.keys(s.causes); if (ks.length) L.push('Problèmes : ' + ks.map(function (k) { return k + ' ×' + s.causes[k] + ' s'; }).join(' · '));
-    var act = MFAUTO.actions.filter(function (x) { return x.t >= s.t0; }).slice(-20);
-    if (act.length) { L.push('Actions :'); act.forEach(function (x) { L.push(' ' + hms(x.t) + '  ' + String(x.x).replace(/ · avant : .*/, '')); }); }
-    if (window.mfNotifEnvoyer) window.mfNotifEnvoyer('admin-bilan', L.join('\n'), 'bilan', nom);
+    var e = eleveActif || {}, nom = e.nom || e.identifiant || 'Élève', txt = MFAUTO.bilanTexte(s, nom);
+    try { localStorage.setItem('mfbilan_attente', JSON.stringify({ nom: nom, txt: txt })); } catch (x) {}
+    MFAUTO.bilanPoster(nom, txt);
   } catch (err) { console.warn('MFAUTO.bilanEnvoyer:', err); }
+};
+MFAUTO.bilanPoster = function (nom, txt) {
+  if (!window.mfNotifEnvoyer) return;
+  Promise.resolve(window.mfNotifEnvoyer('admin-bilan', txt, 'bilan', nom)).then(function () {
+    try { var a = JSON.parse(localStorage.getItem('mfbilan_attente') || 'null'); if (a && a.txt === txt) localStorage.removeItem('mfbilan_attente'); } catch (x) {}
+  }, function () {});
+};
+// À l'ouverture : un bilan resté en attente (onglet fermé avant l'envoi) part maintenant
+MFAUTO.bilanRattrapage = function () {
+  try {
+    var a = JSON.parse(localStorage.getItem('mfbilan_attente') || 'null'); if (!a || !a.txt) return;
+    var marque = '\n(envoyé à la réouverture du site : l\'élève avait fermé avant l\'envoi)';
+    if (a.txt.indexOf(marque) < 0) { a.txt += marque; localStorage.setItem('mfbilan_attente', JSON.stringify(a)); }
+    MFAUTO.bilanPoster(a.nom, a.txt); // retiré de la mémoire du téléphone seulement quand l'envoi a réussi
+  } catch (x) {}
 };
 document.addEventListener('visibilitychange', function () { try { if (document.hidden) MFAUTO.bilanEnvoyer(); } catch (e) {} });
 MFAUTO.envoyer = async function (st, cid, causes, nbSec) {
