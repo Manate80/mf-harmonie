@@ -10261,8 +10261,8 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         };
         let alignOk = false;
         const clones = [];
-        // Taille de la traduction : jamais sous 11 px (lisible), et toujours nettement plus petite que les paroles (65 % au plus)
-        const TRAD_MIN = 11;
+        // Taille de la traduction : jamais sous 13 px (lisible), et toujours plus petite que les paroles (80 % au plus)
+        const TRAD_MIN = 13;
         const tailleParoles = (() => {
           for (const l of lignes) {
             const tw = d.createTreeWalker(l, 4); let n;
@@ -10273,7 +10273,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           }
           return 0;
         })();
-        const tradMax = Math.max(TRAD_MIN, Math.min(17, tailleParoles ? tailleParoles * 0.65 : 17));
+        const tradMax = Math.max(TRAD_MIN, Math.min(20, tailleParoles ? tailleParoles * 0.8 : 17));
         if (opts.aligneLigne && tls.length && lignes.length >= tls.length && !left.querySelector('.paire')) {
           // Chaque ligne chantée reçoit SA traduction (reliée par le texte) ; un refrain répété reprend la même traduction ; les lignes sans traduction (couplets français…) restent vides
           const res = assocLignes(lignes, tls.length), L = [], E = [], vus = new Set();
@@ -10290,9 +10290,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
             trad.style.marginTop = Math.max(0, r0.top - lr.top) + 'px';
             trad.style.height = (Math.max(rN.bottom, basTexte(L[L.length - 1])) - r0.top + 6) + 'px';
             const haut = trad.getBoundingClientRect().top;
-            // Taille la plus grande possible (entre 11 px et 65 % des paroles) ; une traduction longue peut passer sur 2 lignes
+            // Taille la plus grande possible (entre 13 px et 80 % des paroles) ; une traduction longue peut passer sur 2 lignes
             for (const maxL of [2]) {
-              for (let fs = tradMax; fs >= TRAD_MIN && !alignOk; fs -= 0.5) {
+              for (let fs = tradMax; fs >= Math.min(TRAD_MIN, 11) - 0.01 && !alignOk; fs -= 0.5) {
                 let bon = true, prevBas = -1e9;
                 E.forEach((el, i) => {
                   el.style.fontSize = fs + 'px';
@@ -10318,7 +10318,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         if (!alignOk) {
           // Encadré compact : commence au niveau de la première ligne de paroles, hauteur = celle de son texte
           trad.style.marginTop = (lignes.length ? Math.max(0, lignes[0].getBoundingClientRect().top - lr.top) : 0) + 'px';
-          // Encadré compact : 11 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
+          // Encadré compact : 13 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
           for (let fs = Math.min(16, tradMax); fs >= 8; fs -= 0.5) {
             tls.forEach(el => { el.style.fontSize = fs + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = Math.max(1, fs / 6) + 'px'; });
             if (page.offsetHeight <= dispo) break;
