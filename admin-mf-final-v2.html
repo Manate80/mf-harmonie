@@ -10246,6 +10246,19 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         };
         let alignOk = false;
         const clones = [];
+        // Taille de la traduction : jamais sous 11 px (lisible), et toujours nettement plus petite que les paroles (65 % au plus)
+        const TRAD_MIN = 11;
+        const tailleParoles = (() => {
+          for (const l of lignes) {
+            const tw = d.createTreeWalker(l, 4); let n;
+            while ((n = tw.nextNode())) {
+              if (!n.textContent.trim() || (n.parentElement && n.parentElement.closest('.ch,.chb,.accord'))) continue;
+              const r = d.createRange(); r.selectNodeContents(n); const q = r.getClientRects()[0]; if (q && q.height > 0) return q.height / 1.15;
+            }
+          }
+          return 0;
+        })();
+        const tradMax = Math.max(TRAD_MIN, Math.min(17, tailleParoles ? tailleParoles * 0.65 : 17));
         if (opts.aligneLigne && tls.length && lignes.length >= tls.length && !left.querySelector('.paire')) {
           // Chaque ligne chantée reçoit SA traduction (reliée par le texte) ; un refrain répété reprend la même traduction ; les lignes sans traduction (couplets français…) restent vides
           const res = assocLignes(lignes, tls.length), L = [], E = [], vus = new Set();
@@ -10262,9 +10275,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
             trad.style.marginTop = Math.max(0, r0.top - lr.top) + 'px';
             trad.style.height = (Math.max(rN.bottom, basTexte(L[L.length - 1])) - r0.top + 6) + 'px';
             const haut = trad.getBoundingClientRect().top;
-            // D'abord chaque traduction sur UNE seule ligne (taille la plus grande possible), sinon 2 lignes au maximum
-            for (const maxL of [1, 2]) {
-              for (let fs = 17; fs >= 7.5 && !alignOk; fs -= 0.5) {
+            // Taille la plus grande possible (entre 11 px et 65 % des paroles) ; une traduction longue peut passer sur 2 lignes
+            for (const maxL of [2]) {
+              for (let fs = tradMax; fs >= TRAD_MIN && !alignOk; fs -= 0.5) {
                 let bon = true, prevBas = -1e9;
                 E.forEach((el, i) => {
                   el.style.fontSize = fs + 'px';
@@ -10290,7 +10303,8 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         if (!alignOk) {
           // Encadré compact : commence au niveau de la première ligne de paroles, hauteur = celle de son texte
           trad.style.marginTop = (lignes.length ? Math.max(0, lignes[0].getBoundingClientRect().top - lr.top) : 0) + 'px';
-          for (let fs = 16; fs >= 6.5; fs -= 0.5) {
+          // Encadré compact : 11 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
+          for (let fs = Math.min(16, tradMax); fs >= 8; fs -= 0.5) {
             tls.forEach(el => { el.style.fontSize = fs + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = Math.max(1, fs / 6) + 'px'; });
             if (page.offsetHeight <= dispo) break;
           }
@@ -15003,13 +15017,19 @@ async function _mfEnregistrerToutAuto(f, titre, msg) {
   for (const [nom, lancer] of etapes) {
     let ok = false;
     try { ok = (await lancer()) === true; } catch (e) { ok = false; }
-    if (!ok) { msg('<span style="color:#e74c3c;">⚠ Enregistrement arrêté à l\'étape « ' + nom + ' » — rien n\'est perdu : corrige puis clique sur le bouton « Enregistrer » de cet onglet.</span>'); toast('⚠ Enregistrement automatique arrêté (' + nom + ')'); return false; }
+    if (!ok) {
+      // Vraie raison de l'arrêt (message de l'étape), affichée avant le texte générique
+      let raison = '';
+      if (nom === 'vidéos') raison = window._mfPrVideoErr || '';
+      if (!raison) { const sid = nom === 'audio' ? 'audio-statut' : nom === 'vidéos' ? 'video-statut' : ''; const se = sid && document.getElementById(sid); raison = se ? se.innerText.trim() : ''; }
+      msg('<span style="color:#e74c3c;">⚠ Enregistrement arrêté à l\'étape « ' + nom + ' »' + (raison ? ' : <b>' + raison.replace(/</g, '&lt;') + '</b>' : '') + '<br>Rien n\'est perdu : corrige puis clique sur le bouton « Enregistrer » de cet onglet.</span>'); toast('⚠ Enregistrement automatique arrêté (' + nom + ')'); return false; }
   }
   try { reinitialiserGenerateurParoles(); } catch (e) {}
   const _chEnr = (S.get('chansons') || []).find(c => (c.titre || '').toLowerCase() === String(titre).trim().toLowerCase());
   const _publie = !!(_chEnr && _chEnr.statut === 'valide');
   msg('<span style="color:#2ecc71;">✅ « ' + String(titre).replace(/</g, '&lt;') + ' » : paroles, audio et vidéos enregistrés et synchronisés. '
-    + (_publie ? 'Les élèves ont la mise à jour.' : '📁 Le chant est en <b>brouillon</b> (invisible des élèves) : vérifie-le dans Studio musique › « Chanson à finaliser » (il s\'affiche tout seul), puis clique sur « ✅ Publier » dans Outils rapides.') + '</span>');
+    + (_publie ? 'Les élèves ont la mise à jour.' : '📁 Le chant est en <b>brouillon</b> (invisible des élèves) : vérifie-le dans Studio musique › « Chanson à finaliser » (il s\'affiche tout seul), puis clique sur « ✅ Publier » dans Outils rapides.') + '</span>'
+    + (function () { const vs = document.getElementById('video-statut'); return (vs && /SANS les données prompteur/.test(vs.innerText)) ? '<br><span style="color:#e67e22;">' + vs.innerHTML.split('<br>').slice(1).join(' ') + '</span>' : ''; })());
   toast('✅ Tout enregistré pour ' + titre);
   return true;
 }
@@ -16357,8 +16377,22 @@ function saveAudioPistes() {
   }
 }
 
+// Enveloppe : l'enregistrement automatique reçoit TOUJOURS une réponse (true/false) et la vraie raison d'un arrêt (window._mfPrVideoErr)
 function saveVideoUrl() {
-  window._mfPrVideo = null;
+  window._mfPrVideo = null; window._mfPrVideoErr = '';
+  const statut = document.getElementById('video-statut');
+  try { _saveVideoUrlCoeur(); }
+  catch (err) {
+    window._mfPrVideoErr = 'erreur dans la page : ' + (err && err.message ? err.message : err);
+    if (statut) statut.innerHTML = '<span style="color:#e74c3c;">❌ ' + window._mfPrVideoErr.replace(/</g, '&lt;') + '</span>';
+    console.error('saveVideoUrl:', err);
+  }
+  if (!window._mfPrVideo) {
+    if (!window._mfPrVideoErr) window._mfPrVideoErr = (statut && statut.innerText.trim()) || 'étape interrompue (raison inconnue)';
+    window._mfPrVideo = Promise.resolve(false);
+  }
+}
+function _saveVideoUrlCoeur() {
   const statut = document.getElementById('video-statut');
   const titre=(document.getElementById('gen-titre')?document.getElementById('gen-titre').value.trim():'');
   const list_v=S.get('chansons');
@@ -16368,7 +16402,7 @@ function saveVideoUrl() {
   const url2 = document.getElementById('video-url2') ? normaliserLienMedia((document.getElementById('video-url2').value||'').trim()) : '';
   const list = S.get('chansons');
   const i = list.findIndex(c => String(c.id) === String(cid));
-  if (i < 0) return;
+  if (i < 0) { window._mfPrVideoErr = 'chanson « ' + titre + ' » introuvable dans la liste locale'; return; }
   // Vidéo 1 Karaoké
   // Champ vidé = vidéo réellement retirée (avant : un champ vide ne changeait rien, l'ancien lien revenait).
   list[i].video = url || '';
@@ -16428,16 +16462,37 @@ function saveVideoUrl() {
   S.set('chansons', list);
   log('Vidéos ajoutées : ' + list[i].titre);
   if (statut) statut.innerHTML = '<span style="color:#2ecc71;">✅ Enregistré localement… envoi vers Firestore</span>';
+  // Taille de la fiche envoyée (Firestore refuse un document de plus de 1 Mo)
+  const _ko = o => Math.round(new Blob([JSON.stringify(o)]).size / 1024);
+  const _lourds = o => Object.keys(o).map(k => [k, _ko(o[k])]).filter(x => x[1] >= 20).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0] + ' ' + x[1] + ' Ko').join(', ');
+  const _tailleKo = _ko(list[i]);
   if (window.saveChansonFirestore) {
-    window._mfPrVideo = window.saveChansonFirestore(list[i]).then(() => {
-      if (statut) statut.innerHTML = '<span style="color:#2ecc71;">✅ Vidéos enregistrées et synchronisées pour « ' + list[i].titre + ' » !</span>';
+    const _ch = list[i];
+    window._mfPrVideo = window.saveChansonFirestore(_ch).then(() => {
+      if (statut) statut.innerHTML = '<span style="color:#2ecc71;">✅ Vidéos enregistrées et synchronisées pour « ' + _ch.titre + ' » !</span>';
       if (statut && avertImmersion) statut.innerHTML += '<br><span style="color:#e67e22;">' + avertImmersion + '</span>';
       return true;
-    }).catch(err => {
-      if (statut) statut.innerHTML = '<span style="color:#e74c3c;">⚠ Enregistré localement, mais Firestore a refusé : ' + err.message + '</span>';
+    }).catch(async err => {
+      const raison = 'Firestore a refusé : ' + (err && (err.code || err.message) || err) + (err && err.code && err.message ? ' (' + err.message + ')' : '') + ' — fiche de ' + _tailleKo + ' Ko' + (_tailleKo > 900 ? ' (limite Firestore : 1024 Ko ; plus lourds : ' + _lourds(_ch) + ')' : '');
+      // Les données prompteur ne doivent pas bloquer : on réessaie sans elles (liens vidéo, paroles, audio et statut restent enregistrés)
+      if (_ch.videoData || _ch.videoDataImmersion) {
+        const sans = Object.assign({}, _ch); delete sans.videoData; delete sans.videoDataImmersion;
+        try {
+          await window.saveChansonFirestore(sans);
+          const l2 = S.get('chansons'), j2 = l2.findIndex(c => String(c.id) === String(_ch.id));
+          if (j2 >= 0) { delete l2[j2].videoData; delete l2[j2].videoDataImmersion; S.set('chansons', l2); }
+          window._mfPrVideoErr = '';
+          if (statut) statut.innerHTML = '<span style="color:#2ecc71;">✅ Vidéos enregistrées pour « ' + String(_ch.titre).replace(/</g, '&lt;') + ' »</span><br><span style="color:#e67e22;">⚠ SANS les données prompteur (Starter/Immersion) : ' + raison.replace(/</g, '&lt;') + '</span>';
+          toast('⚠ Vidéos enregistrées sans les données prompteur');
+          return true;
+        } catch (e2) {}
+      }
+      window._mfPrVideoErr = raison;
+      if (statut) statut.innerHTML = '<span style="color:#e74c3c;">⚠ Enregistré localement, mais ' + raison.replace(/</g, '&lt;') + '</span>';
       return false;
     });
   } else {
+    window._mfPrVideoErr = 'saveChansonFirestore indisponible (connexion Firebase pas prête)';
     if (statut) statut.innerHTML += '<br><span style="color:#e67e22;">⚠ saveChansonFirestore indisponible — enregistré localement seulement</span>';
   }
   toast('✅ Vidéos enregistrées pour ' + list[i].titre);
