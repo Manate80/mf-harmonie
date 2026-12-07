@@ -9518,6 +9518,21 @@ function _mfParseLignes(txt) {
   });
   return secs;
 }
+// Code couleur des voix dans la traduction imprimée : si la ligne CHANTÉE est entièrement entre ( ) hommes, { } femmes ou * * mixte
+// (dans la ligne tahitienne du JSON ou dans les paroles du chant), sa traduction reçoit le même signe → même couleur que les paroles.
+function _mfTradVoixSuivreParoles(lignes, ch) {
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const signe = x => { const v = String(x || '').trim(); if (v.length < 3) return ''; if (v[0] === '(' && v[v.length - 1] === ')') return '('; if (v[0] === '{' && v[v.length - 1] === '}') return '{'; if (v[0] === '*' && v[v.length - 1] === '*') return '*'; return ''; };
+  const parParoles = {};
+  _mfLignesParoles(ch).forEach(l => { const sg = signe(l.txt); if (sg) parParoles[norm(l.txt)] = sg; });
+  const FIN = { '(': ')', '{': '}', '*': '*' };
+  return (lignes || []).map(l => {
+    if (!l || !l.t) return l;
+    const sg = signe(l.o) || (l.o ? parParoles[norm(l.o)] : '') || '';
+    if (!sg || signe(l.t) === sg) return l;
+    return Object.assign({}, l, { t: sg + l.t.trim() + FIN[sg] });
+  });
+}
 // Lignes de paroles réelles (sans titres de section) : [{sec, txt}]
 function _mfLignesParoles(ch) {
   const out = []; let sec = '';
@@ -9712,9 +9727,9 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   if (ch && langue !== 'tah' && !aTradJson) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
   if (!avecTrad) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
   if (ch) {
-    const fr = _mfTradPlat(ch['m-traduction-lignes']);
+    const fr = _mfTradVoixSuivreParoles(_mfTradPlat(ch['m-traduction-lignes']), ch);
     if (fr.length) {
-      if (cols3) opts.tradEn = _mfTradPlat(ch['m-anglais']);
+      if (cols3) opts.tradEn = _mfTradVoixSuivreParoles(_mfTradPlat(ch['m-anglais']), ch);
       _imprimerAvecChoixPlace(c, cid, fr, mode, taille / 100, align, opts, ''); return;
     }
   }
