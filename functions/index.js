@@ -115,3 +115,41 @@ exports.suiviNocturne = onSchedule(
     await deposer(drive, await cheminDossiers(drive, []), 'dernier-envoi.json', 'application/json', JSON.stringify(bilan, null, 1));
   }
 );
+
+// 3) Import depuis le Drive vers l'admin : renvoie les PDF d'un dossier, par lots de 10.
+// Appelée depuis l'admin (connecté en admin, jeton Firebase envoyé dans l'en-tête Authorization).
+const { onRequest } = require('firebase-functions/v2/https');
+exports.lirePdfsDrive = onRequest(
+  { secrets: SECRETS, region: REGION, timeoutSeconds: 300, memory: '1GiB', cors: true },
+  async (req, res) => {
+    try {
+      const m = (req.headers.authorization || '').match(/^Bearer (.+)$/);
+      if (!m) return res.status(401).json({ err: 'non connecté' });
+      await admin.auth().verifyIdToken(m[1]);
+      const corps = req.body || {};
+      const dossierId = String(corps.dossierId || '');
+      const debut = parseInt(corps.debut, 10) || 0;
+      if (!/^[\w-]{10,}$/.test(dossierId)) return res.status(400).json({ err: 'dossier invalide' });
+      const drive = getDrive();
+      const liste = [];
+      let pageToken;
+      do {
+        const r = await drive.files.list({
+          q: `'${dossierId}' in parents and mimeType='application/pdf' and trashed=false`,
+          fields: 'nextPageToken,files(id,name)', pageSize: 100, pageToken,
+        });
+        liste.push(...(r.data.files || []));
+        pageToken = r.data.nextPageToken;
+      } while (pageToken);
+      const lot = liste.slice(debut, debut + 10);
+      const fichiers = [];
+      for (const f of lot) {
+        const r = await drive.files.get({ fileId: f.id, alt: 'media' }, { responseType: 'arraybuffer' });
+        fichiers.push({ id: f.id, nom: f.name, base64: Buffer.from(r.data).toString('base64') });
+      }
+      res.json({ total: liste.length, debut, fichiers, suivant: debut + lot.length < liste.length ? debut + lot.length : null });
+    } catch (e) {
+      res.status(500).json({ err: e && e.message });
+    }
+  }
+);
