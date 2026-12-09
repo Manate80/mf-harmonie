@@ -266,7 +266,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         lg.forEach((l, k) => {
           const sp = d.createElement('span'); sp.textContent = tradDessous[idx.get(l)];
           sp.style.setProperty('color', w.getComputedStyle(l).color, 'important');
-          if (k) row.appendChild(d.createTextNode(' / '));
+          if (k) { const v = d.createElement('span'); v.textContent = /[,;.!?:…]\s*$/.test(tradDessous[idx.get(lg[k - 1])]) ? ' ' : ', '; v.style.setProperty('color', w.getComputedStyle(lg[k - 1]).color, 'important'); row.appendChild(v); }
           row.appendChild(sp);
         });
         wrap.appendChild(row); nbRows++;
@@ -528,13 +528,19 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
               const p = d.createElement('div'); p.className = 'paire';
               grp[0].parentElement.insertBefore(p, grp[0]);
               grp.forEach(x => p.appendChild(x)); paires++;
+              // Une virgule entre les lignes collées (sauf si la ligne finit déjà par une ponctuation) : l'élève lit la rangée comme une phrase
+              grp.slice(0, -1).forEach(x => {
+                const txs = Array.from(x.querySelectorAll('.tx')).filter(t => t.textContent.trim());
+                const der = txs[txs.length - 1]; if (!der || /[,;.!?:…]\s*$/.test(der.textContent)) return;
+                const v = d.createElement('span'); v.className = 'mfp-virg'; v.textContent = ','; der.appendChild(v);
+              });
             } else seules++;
           }
         });
         // Lignes collées l'une à l'autre (pas de colonnes alignées) : l'élève lit la rangée comme une seule phrase
         return { paires, seules };
       };
-      const depairer = () => left.querySelectorAll('.paire').forEach(p => { p.querySelectorAll('.ligne').forEach(l => l.style.removeProperty('width')); while (p.firstChild) p.parentElement.insertBefore(p.firstChild, p); p.remove(); });
+      const depairer = () => left.querySelectorAll('.paire').forEach(p => { p.querySelectorAll('.mfp-virg').forEach(v => v.remove()); p.querySelectorAll('.ligne').forEach(l => l.style.removeProperty('width')); while (p.firstChild) p.parentElement.insertBefore(p.firstChild, p); p.remove(); });
       // « Auto » garde les lignes de la fiche telles quelles (pas de paires) ; seul le mode « 2 lignes » les range par deux
       if (mode === '1' || mode === 'auto') {
         ajusterZoom();
