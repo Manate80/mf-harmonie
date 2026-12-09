@@ -316,7 +316,8 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     }
     const outer = d.querySelector('.mfp-outer'), page = d.querySelector('.mfp-page');
     // A4 297 mm − marges 5 mm + 5 mm = 287 mm ≈ 1084 px (quelques px de sécurité) ; × 2 avec l'option « 2 pages »
-    const dispo = deuxPages ? 2 * 1080 - 40 : 1080;
+    // 2 pages : marge de sécurité pour le passage à la page 2 (une ligne n'est jamais coupée en deux)
+    const dispo = deuxPages ? 2 * 1080 - 180 : 1080;
     // Mode « 2 colonnes » : les blocs de paroles sont rangés en 2 colonnes selon leur couleur
     // (couplets noirs + pont vert à gauche ; refrain rouge + finale bleue à droite)
     let colsEl = null, colsOk = null, alignerCols = () => {};
@@ -601,7 +602,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
       const unites = Array.from(left.querySelectorAll('.paire,.ligne')).filter(l => !l.parentElement.closest('.paire') && !l.querySelector('.ligne') && w.getComputedStyle(l).display !== 'none');
       const reste = dispo - page.offsetHeight - 6;
       const nU = colsEl ? Math.max(1, ...colsEl.map(cl => unites.filter(u => cl.contains(u)).length)) : unites.length;
-      if (unites.length && reste > 0) {
+      if (unites.length && reste > 0 && !deuxPages) {
         let m = Math.min(reste / nU / zz, 40);
         for (; m > 0.5; m -= 1) {
           unites.forEach(l => l.style.setProperty('margin-bottom', m + 'px', 'important'));
