@@ -1748,7 +1748,7 @@ window.startEleveListener = async function(identifiant, collection_name) {
 
 </script>
 
-<script src="mf-impression.js?v=20261210"></script>
+<script src="mf-impression.js?v=20261210b"></script>
 <script>
 // ══ DONNÉES ══
 // ══ CHANSONS — gardées en mémoire (copie locale du navigateur = bonus, jamais indispensable) ══
@@ -5867,17 +5867,28 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   if (!_mfImpressionComplete()) { toast('⚠ Impression non disponible sur ce compte'); return; }
   const c = LS.getArr('chansons').find(x => String(x.id) === String(chansonId));
   if (!c || !c.svg) { toast('⚠ Aucune fiche Starter à imprimer'); return; }
-  // RÈGLE D'IMPRESSION FIGÉE : mêmes réglages pour toutes les chansons, quels que soient les réglages enregistrés ou le JSON
-  // (mise en page choisie automatiquement, taille automatique, accords non décalés). Seul réglage : « 2 pages » dans l'admin.
-  const mode = 'auto', taille = 100, align = 0;
-  const avecTrad = true; // traduction toujours imprimée quand la chanson en a une
+  // Mise en page des paroles : 'auto' | '1' (1 ligne) | '2' (2 lignes sur 1 ligne), choisie dans le sélecteur à côté du bouton
+  const selMode = document.getElementById(cid + '-pdfmode');
+  let mode = selMode ? selMode.value : 'auto'; if (!selMode) { try { mode = localStorage.getItem('mfPdfLignes_' + c.id) || 'auto'; } catch(e) {} }
+  // Taille du texte (% de la taille automatique) et décalage global des accords (px), enregistrés par chanson
+  const selTaille = document.getElementById(cid + '-pdftaille'), selAlign = document.getElementById(cid + '-pdfalign');
+  let taille = selTaille ? parseFloat(selTaille.value) : NaN, align = selAlign ? parseFloat(selAlign.value) : NaN;
+  try { if (isNaN(taille)) taille = parseFloat(localStorage.getItem('mfPdfTaille_' + c.id)); if (isNaN(align)) align = parseFloat(localStorage.getItem('mfPdfAlign_' + c.id)); } catch(e) {}
+  if (isNaN(taille) || taille <= 0) taille = 100; if (isNaN(align)) align = 0;
+  // Encadré de traduction : mis ou non dans le PDF, choix enregistré par chanson
+  const cbTrad = document.getElementById(cid + '-pdftrad');
+  let avecTrad = true;
+  if (cbTrad) avecTrad = cbTrad.checked; else { try { avecTrad = localStorage.getItem('mfPdfTrad_' + c.id) !== '0'; } catch(e) {} }
   // Source JSON (Générateur) : traduction ligne par ligne coloriée par section ; langue ; 3 colonnes ; emplacement
   const ch = _mfChamps(c);
   const langue = _mfLangueChanson(c);
-  const place = 'auto', cols3 = false;
+  const selPl = document.getElementById(cid + '-pdfplace');
+  let place = selPl ? selPl.value : 'auto'; if (!selPl) { try { place = localStorage.getItem('mfPdfPlace_' + c.id) || 'auto'; } catch(e) {} }
+  const cb3 = document.getElementById(cid + '-pdfcols3');
+  const cols3 = !!(ch && langue === 'tah' && (cb3 ? cb3.checked : _mfCols3(c)));
   const opts = { langue, cols3, place, json: !!ch, tradEn: null, nbParoles: ch ? _mfLignesParoles(ch).length : 0, lignesTexte: ch ? _mfLignesParoles(ch).map(l => l.txt) : [] };
-  // Traduction en encadré compact (interligne serré), plus d'alignement forcé en face de chaque ligne (grands blancs)
-  opts.aligneLigne = false;
+  // Tous les chants avec JSON : chaque ligne tahitienne est traduite en face d'elle (traduction sur le côté), les couplets français restent sans traduction
+  opts.aligneLigne = false; // traduction en encadré compact, interligne serré (plus de grands blancs)
   // Chanson en français ou en anglais : pas de traduction, les paroles prennent toute la page
   // Mais si le JSON contient des lignes de traduction, elles sont TOUJOURS imprimées (chants mixtes tahitien/français comme Au Manava)
   let langueManuelle = ''; try { langueManuelle = localStorage.getItem('mfLangue_' + c.id) || ''; } catch (e) {}
@@ -5925,8 +5936,14 @@ function mfControlesImpressionEleve(c, cid) {
   const lb = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text,#fff);';
   const g = function(k, d) { try { const v = localStorage.getItem(k + c.id); return v === null ? d : v; } catch (e) { return d; } };
   const opt = function(arr, cur) { return arr.map(function(o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); };
-  const lg = _mfLangueChanson(c); // impression : règle unique (mf-impression.js), plus de réglages chanson par chanson
+  const lg = _mfLangueChanson(c), c3 = _mfCols3(c);
   return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">'
+    + '<select id="' + cid + '-pdfmode" onchange="try{localStorage.setItem(\'mfPdfLignes_' + c.id + '\',this.value)}catch(e){}" title="Mise en page des paroles dans le PDF" style="' + st + '">' + opt([['auto','📄 PDF : Auto'],['1','📄 PDF : 1 ligne'],['2','📄 PDF : 2 lignes'],['3','📄 PDF : 3 lignes']], g('mfPdfLignes_','auto')) + '</select>'
+    + '<select id="' + cid + '-pdftaille" onchange="try{localStorage.setItem(\'mfPdfTaille_' + c.id + '\',this.value)}catch(e){}" title="Taille du texte dans le PDF" style="' + st + '">' + opt([['70','Taille −−'],['85','Taille −'],['100','Taille : Auto'],['115','Taille +'],['130','Taille ++'],['150','Taille +++'],['175','Taille ++++']], g('mfPdfTaille_','100')) + '</select>'
+    + '<label title="Décale tous les accords vers la gauche (−) ou la droite (+) dans le PDF" style="' + lb + '">Accords <input type="range" id="' + cid + '-pdfalign" min="-12" max="12" step="1" value="' + g('mfPdfAlign_','0') + '" oninput="try{localStorage.setItem(\'mfPdfAlign_' + c.id + '\',this.value)}catch(e){}" style="width:90px;"></label>'
+    + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-pdftrad"' + (g('mfPdfTrad_','1') !== '0' ? ' checked' : '') + ' onchange="try{localStorage.setItem(\'mfPdfTrad_' + c.id + '\',this.checked?\'1\':\'0\')}catch(e){}"> 🌐 Traduction</label>'
+    + '<select id="' + cid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" style="' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], g('mfPdfPlace_','auto')) + '</select>'
+    + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-pdfcols3"' + (c3 ? ' checked' : '') + ' onchange="mfChoisirCols3(\'' + c.id + '\',this.checked)"> Affichage 3 colonnes</label>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-langfr"' + (lg === 'fr' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'fr\',this.checked,\'' + cid + '\')"> Chanson en français</label>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-langen"' + (lg === 'en' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'en\',this.checked,\'' + cid + '\')"> Chanson en anglais</label>'
     + '<button class="btn-fullscreen" onclick="imprimerStarterParolesAdmin(\'' + c.id + '\', \'' + cid + '\')">🖨️ Imprimer / PDF</button>'

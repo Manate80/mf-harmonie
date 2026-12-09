@@ -8,7 +8,7 @@ function _imprimerAvecChoixPlace(c, cid, trad, mode, facteur, align, opts, raiso
   // Si l'écart est faible (< 3 %), on garde la première de la liste.
   const libre = (mode === 'auto' || mode === '1'), pl = opts.place || 'auto';
   const eCote = { place: 'cote', mode: '1' }; // Sur le côté : toujours 1 colonne de paroles, quel que soit le réglage « lignes » enregistré
-  const eDessous = [{ place: 'dessous', mode: '2' }]; // lignes collées : la largeur des rangées est choisie automatiquement
+  const eDessous = libre ? [{ place: 'dessous', mode: '2' }, { place: 'dessous', mode: '3' }] : [{ place: 'dessous', mode: mode }];
   const essais = !mesurable ? [] : pl === 'cote' ? [eCote] : pl === 'dessous' ? eDessous : pl === 'auto' ? [eCote].concat(eDessous) : [];
   if (essais.length < 2) {
     const e = essais[0];
@@ -506,20 +506,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         if (sh > 1) left.style.marginLeft = (-sh / zf2) + 'px';
       };
       // Mise en page : 2 ou 3 lignes de paroles côte à côte (section par section, jamais à cheval sur deux sections ; les groupes sont équilibrés : 4 lignes en 3 colonnes = 2 + 2)
-      const pairer = (N, facteur) => {
+      const pairer = (N) => {
         N = N || 2;
         const faites = new Set(); let paires = 0, seules = 0;
-        const zP0 = left.style.zoom; left.style.zoom = 1;
-        const largL = new Map(); let largMax = 0;
-        Array.from(left.querySelectorAll('.ligne')).forEach(l => {
-          if (l.querySelector('.ligne') || w.getComputedStyle(l).display === 'none') return;
-          let mn = 1e9, mx = -1e9; const tw = d.createTreeWalker(l, 4); let n;
-          while ((n = tw.nextNode())) { if (!n.textContent.trim()) continue; const r = d.createRange(); r.selectNodeContents(n); Array.from(r.getClientRects()).forEach(q => { if (q.width > 0) { mn = Math.min(mn, q.left); mx = Math.max(mx, q.right); } }); }
-          const wl = mx > mn ? mx - mn : 0; largL.set(l, wl); largMax = Math.max(largMax, wl);
-        });
-        // Largeur permise pour une rangée : la plus longue ligne, ou N lignes moyennes (2 ou 3) si c'est plus large
-        { const tri = Array.from(largL.values()).filter(x => x > 0).sort((a, b) => a - b); const med = tri.length ? tri[Math.floor(tri.length / 2)] : 0; largMax = Math.max(largMax, (facteur || (N + 0.1)) * med); }
-        left.style.zoom = zP0;
         const eligible = l => l && l.classList && l.classList.contains('ligne') && !l.classList.contains('mfp-coupee') && !faites.has(l) && !l.querySelector('.ligne') && l.parentElement && w.getComputedStyle(l).display !== 'none' && !soloAccords(l);
         Array.from(left.querySelectorAll('.ligne')).forEach(l => {
           if (!eligible(l)) return;
@@ -530,29 +519,16 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
             if (!eligible(suiv)) break;
             run.push(suiv); suiv = suiv.nextElementSibling;
           }
-          // Groupes équilibrés (4 lignes en 3 colonnes = 2 + 2), mais une rangée de lignes collées ne doit jamais être
-          // plus large que la plus longue ligne de la chanson (sinon tout le texte rétrécirait) : on réduit le groupe si besoin
           const g = Math.ceil(run.length / N), base = Math.floor(run.length / g), extra = run.length % g;
-          const tailles = []; for (let i = 0; i < g; i++) tailles.push(base + (i < extra ? 1 : 0));
           let k = 0;
-          tailles.forEach(t0 => {
-            let grp = run.slice(k, k + t0);
-            while (grp.length > 1 && grp.reduce((a, x) => a + (largL.get(x) || 0), 0) + (grp.length - 1) * 8 > largMax * 1.05) grp = grp.slice(0, -1);
-            k += grp.length;
-            const reste = t0 - grp.length; if (reste > 0) { /* lignes non collées : traitées une par une au tour suivant */ }
+          for (let i = 0; i < g; i++) {
+            const taille = base + (i < extra ? 1 : 0), grp = run.slice(k, k + taille); k += taille;
             grp.forEach(x => faites.add(x));
             if (grp.length > 1) {
               const p = d.createElement('div'); p.className = 'paire';
               grp[0].parentElement.insertBefore(p, grp[0]);
               grp.forEach(x => p.appendChild(x)); paires++;
             } else seules++;
-          });
-          // Lignes restantes du groupe (trop larges pour être collées) : seules ou collées entre elles si elles tiennent
-          while (k < run.length) {
-            let grp = [run[k]];
-            while (grp.length < N && k + grp.length < run.length && grp.concat([run[k + grp.length]]).reduce((a, x) => a + (largL.get(x) || 0), 0) + grp.length * 8 <= largMax * 1.05) grp.push(run[k + grp.length]);
-            k += grp.length; grp.forEach(x => faites.add(x));
-            if (grp.length > 1) { const p = d.createElement('div'); p.className = 'paire'; grp[0].parentElement.insertBefore(p, grp[0]); grp.forEach(x => p.appendChild(x)); paires++; } else seules++;
           }
         });
         // Lignes collées l'une à l'autre (pas de colonnes alignées) : l'élève lit la rangée comme une seule phrase
@@ -563,11 +539,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
       if (mode === '1' || mode === 'auto') {
         ajusterZoom();
       } else {
-        // Lignes collées : on essaie plusieurs largeurs de rangée (1,6 · 2,4 · 3,2 lignes moyennes, jusqu'à 4 lignes par rangée)
-        // et on garde celle qui donne les paroles les plus grandes — même calcul pour toutes les chansons
-        let meilleurF = 2.1, meilleurZ = -1;
-        [1.6, 2.4, 3.2].forEach(f => { pairer(4, f); const zt = ajusterZoom(); if (zt > meilleurZ * 1.02) { meilleurZ = zt; meilleurF = f; } depairer(); });
-        const st = pairer(4, meilleurF);
+        const st = pairer(mode === '3' ? 3 : 2);
         const zP = ajusterZoom();
         if (mode === 'auto') {
           // Auto : on garde les paires si presque toutes les lignes se rangent par deux ET que le texte reste assez grand
