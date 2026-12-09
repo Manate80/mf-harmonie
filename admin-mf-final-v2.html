@@ -1943,7 +1943,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 
   <div class="oc-card">
     <div class="oc-card-title">📥 Importer d'anciennes factures (PDF)</div>
-    <div class="oc-note" style="margin-bottom:8px">Choisissez le mois, puis sélectionnez les PDF de ce mois. Ils sont rangés dans Archives (déjà validés) et sauvegardés sur Firebase dans le dossier du mois.</div>
+    <div class="oc-note" style="margin-bottom:8px">Sélectionnez les PDF (plusieurs mois à la fois possible). Le numéro d’origine, le mois et le montant sont lus dans chaque facture ; une facture déjà dans l’archive est ignorée. Elles sont rangées dans Archives (validées et payées) et sauvegardées sur Firebase dans le dossier de leur mois. Le mois ci-dessous ne sert que si le PDF n’indique pas le sien.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
       <select id="oc-import-mois" class="oc-select" style="width:auto">
         <option value="01">Janvier</option><option value="02">Février</option><option value="03">Mars</option><option value="04">Avril</option><option value="05">Mai</option><option value="06">Juin</option><option value="07">Juillet</option><option value="08">Août</option><option value="09">Septembre</option><option value="10">Octobre</option><option value="11">Novembre</option><option value="12">Décembre</option>
@@ -5289,60 +5289,154 @@ async function ocLireTextePdf(file){
     return txt;
   }catch(e){ console.warn('ocLireTextePdf', e); return ''; }
 }
+// Lecture du numéro, du mois et du montant d'une facture PDF (anciens et nouveaux modèles ; le texte des anciens est souvent découpé en morceaux)
+const OC_MOIS_TXT = {janvier:'01',fevrier:'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12'};
+function ocSansAccent(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); }
+function ocAnalyseFacturePdf(txt, nomFichier){
+  const t = String(txt||'').replace(/\s+/g,' ');
+  const base = String(nomFichier||'').replace(/\.pdf$/i,'');
+  const r = { numero:'', cle:'', montant:'', nom:'' };
+  const mN = t.match(/N°\s*((?:\d\s*){6,})/);           // « N° 00 2 3 0 3 261 » → 002303261 (le « N° Tahiti » est ignoré)
+  if(mN) r.numero = mN[1].replace(/\D/g,'');
+  const mF = base.match(/_Facture_(.+?)_/);
+  if(!r.numero && mF) r.numero = mF[1];
+  if(!r.numero){ const m0 = base.match(/^(\d{6,})\b/); if(m0) r.numero = m0[1]; }
+  const iN = t.search(/N°/);
+  const entete = ocSansAccent(iN > 0 ? t.slice(0, iN) : t.slice(0, 80)).replace(/\s/g,'');
+  const mM = entete.match(/facture(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(20\d\d)/);
+  if(mM) r.cle = mM[2] + '-' + OC_MOIS_TXT[mM[1]];      // mois écrit en haut de la facture, pas celui du nom du fichier
+  const mT = t.match(/montant\s*total\s*(?:de|:)?\s*(-?[\d\s.,]*\d)\s*x\s*[pf]\s*[pf]/i);
+  if(mT) r.montant = parseInt(mT[1].replace(/\D/g,''),10) || '';
+  else {
+    // ancien modèle sans « MONTANT TOTAL » : dernière colonne Total (remises négatives déduites)
+    const i = t.search(/d[ée]tails\s*de\s*la\s*facture/i), j = t.search(/CONDITIONS/);
+    if(i >= 0 && j > i){
+      const segs = t.slice(i, j).split(/x\s*[pf]\s*[pf]/i);
+      segs.pop();
+      let somme = 0, ok = false;
+      for(let k = segs.length - 1; k >= 1; k--){
+        const m = segs[k].match(/^\s*(-)?\s*([\d\s]*\d)\s*$/);
+        if(!m) break;
+        const v = parseInt(m[2].replace(/\D/g,''),10) * (m[1] ? -1 : 1);
+        somme += v;
+        if(v > 0){ ok = true; break; }
+      }
+      if(ok && somme > 0) r.montant = somme;
+    }
+  }
+  if(mF) r.nom = base.slice(base.indexOf(mF[0]) + mF[0].length).replace(/_/g,' ');
+  else r.nom = base.replace(/^\d+\s*/,'').replace(/\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)$/i,'').replace(/_/g,' ').trim();
+  return r;
+}
+// Numéros déjà dans l'archive (admin + Firebase), pour ne jamais compter une facture deux fois
+async function ocNumerosDejaArchives(){
+  const deja = new Set();
+  OS.get('factHisto', []).forEach(f=>{ if(f.numero) deja.add(String(f.anneeNum) + '|' + String(f.numero)); });
+  let fbOk = false;
+  if(window.lireFacturesFirebase){
+    const r = await window.lireFacturesFirebase();
+    if(r.ok){ fbOk = true; r.items.forEach(x=>{ if(x.type === 'facture' && x.numero) deja.add(String(x.annee||'') + '|' + String(x.numero)); }); }
+  }
+  return { deja, fbOk };
+}
+function ocImportOptionsMois(cle){
+  return Object.keys(MOIS_NOMS).map(m=>`<option value="${m}"${cle.slice(5)===m?' selected':''}>${MOIS_NOMS[m]}</option>`).join('');
+}
+window.ocImportMajMois = function(i, champ, v){
+  const x = OC_IMPORT[i]; if(!x) return;
+  x.cle = champ === 'mois' ? x.cle.slice(0,4) + '-' + v : v + '-' + x.cle.slice(5);
+  ocImportRecap();
+};
+window.ocImportRecap = function(){
+  const zone = document.getElementById('oc-import-recap'); if(!zone) return;
+  const g = {};
+  OC_IMPORT.forEach(x=>{ if(!x.choisi) return; const c = x.cle; g[c] = g[c] || [0,0]; g[c][0]++; g[c][1] += Number(x.montant)||0; });
+  const cles = Object.keys(g).sort();
+  const nb = cles.reduce((s,c)=>s+g[c][0],0), tot = cles.reduce((s,c)=>s+g[c][1],0);
+  zone.innerHTML = '<div class="oc-note" style="margin-top:8px"><b>À importer : ' + nb + ' facture(s), ' + ocFmt(tot) + ' XPF</b><br>' +
+    cles.map(c=>ocLibelleMois(c) + ' : ' + g[c][0] + ' facture(s), ' + ocFmt(g[c][1]) + ' XPF').join('<br>') + '</div>';
+};
 window.ocImportPreparer = async function(input){
   const zone = document.getElementById('oc-import-liste');
   const files = Array.from(input.files||[]);
   window.OC_IMPORT = [];
   if(!files.length){ zone.innerHTML=''; return; }
-  zone.innerHTML = '<div class="oc-note">⏳ Lecture de ' + files.length + ' PDF…</div>';
+  zone.innerHTML = '<div class="oc-note">⏳ Lecture de ' + files.length + ' PDF et contrôle de l’archive…</div>';
+  const defaut = document.getElementById('oc-import-annee').value + '-' + document.getElementById('oc-import-mois').value;
+  const { deja, fbOk } = await ocNumerosDejaArchives();
+  const vus = new Set();
   for(const file of files){
-    const base = file.name.replace(/\.pdf$/i,'');
-    const mNum = base.match(/_Facture_(.+?)_/);
-    const txt = await ocLireTextePdf(file);
-    const mMont = txt.match(/MONTANT\s+TOTAL\s*:?\s*([\d\s  .,]+?)\s*XPF/i);
-    const montant = mMont ? (parseInt(mMont[1].replace(/\D/g,''),10)||0) : '';
-    let nom = mNum ? base.slice(base.indexOf(mNum[0])+mNum[0].length).replace(/_/g,' ') : base.replace(/_/g,' ');
-    window.OC_IMPORT.push({ file, numero: mNum?mNum[1]:'', nom, montant, payee: /_Payee_/.test(base) });
+    const a = ocAnalyseFacturePdf(await ocLireTextePdf(file), file.name);
+    const cle = a.cle || defaut;
+    const k = cle.slice(0,4) + '|' + a.numero;
+    let etat = '';
+    if(a.numero && deja.has(k)) etat = 'deja';
+    else if(a.numero && vus.has(k)) etat = 'double';
+    if(a.numero) vus.add(k);
+    window.OC_IMPORT.push({ file, numero:a.numero, nom:a.nom, montant:a.montant, cle, moisLu:!!a.cle, etat, choisi: !etat });
   }
-  zone.innerHTML = window.OC_IMPORT.map((x,i)=>`
-    <div class="oc-row" style="flex-wrap:wrap;gap:6px">
-      <span style="flex:1;min-width:120px" class="oc-note">${ocEsc(x.file.name)}</span>
-      <input class="oc-input" style="width:90px" placeholder="N°" value="${ocEsc(x.numero)}" oninput="OC_IMPORT[${i}].numero=this.value">
+  window.OC_IMPORT.sort((p,q)=> p.cle.localeCompare(q.cle) || String(p.numero).localeCompare(String(q.numero)));
+  const nbDeja = OC_IMPORT.filter(x=>x.etat).length;
+  zone.innerHTML = (fbOk ? '' : '<div class="oc-note" style="color:#e74c3c">⚠ Firebase n’a pas pu être lu : le contrôle des doublons ne porte que sur l’archive affichée. Reconnectez-vous en admin puis rechoisissez les PDF.</div>') +
+    OC_IMPORT.map((x,i)=>{
+      const msg = x.etat === 'deja' ? '<span style="color:#e67e22">déjà dans l’archive, ignorée</span>'
+        : x.etat === 'double' ? '<span style="color:#e67e22">sélectionnée deux fois, ignorée</span>'
+        : (!x.moisLu || !(Number(x.montant)>0) ? '<span style="color:#e74c3c">à vérifier</span>' : '');
+      return `<div class="oc-row" style="flex-wrap:wrap;gap:6px${x.etat?';opacity:.5':''}">
+      <input type="checkbox" ${x.choisi?'checked':''} ${x.etat?'disabled':''} onchange="OC_IMPORT[${i}].choisi=this.checked;ocImportRecap()" title="Importer cette facture">
+      <span style="flex:1;min-width:120px" class="oc-note">${ocEsc(x.file.name)} ${msg}</span>
+      <input class="oc-input" style="width:110px" placeholder="N°" value="${ocEsc(x.numero)}" oninput="OC_IMPORT[${i}].numero=this.value.trim()">
       <input class="oc-input" style="flex:1;min-width:110px" placeholder="Client" value="${ocEsc(x.nom)}" oninput="OC_IMPORT[${i}].nom=this.value">
-      <input class="oc-input" style="width:90px" type="number" placeholder="Montant" value="${x.montant}" oninput="OC_IMPORT[${i}].montant=this.value">
-    </div>`).join('') +
-    '<div class="oc-note" style="margin-top:6px">Vérifiez le numéro, le client et le montant (corrigez si vide), puis importez.</div>' +
-    '<button class="oc-btn" style="margin-top:8px;background:linear-gradient(135deg,#27ae60,#1e8449)" onclick="ocImportLancer()">📥 Importer dans le mois choisi</button>';
+      <select class="oc-select" style="width:auto" onchange="ocImportMajMois(${i},'mois',this.value)">${ocImportOptionsMois(x.cle)}</select>
+      <input class="oc-input" style="width:64px" value="${ocEsc(x.cle.slice(0,4))}" oninput="ocImportMajMois(${i},'annee',this.value.trim())">
+      <input class="oc-input" style="width:90px" type="number" placeholder="Montant" value="${x.montant}" oninput="OC_IMPORT[${i}].montant=this.value;ocImportRecap()">
+    </div>`; }).join('') +
+    '<div class="oc-note" style="margin-top:6px">Numéro, mois et montant sont lus dans chaque PDF. Vérifiez, corrigez si besoin, puis importez.' + (nbDeja ? ' ' + nbDeja + ' facture(s) déjà présente(s) ne seront pas réimportées.' : '') + '</div>' +
+    '<div id="oc-import-recap"></div>' +
+    '<button class="oc-btn" style="margin-top:8px;background:linear-gradient(135deg,#27ae60,#1e8449)" onclick="ocImportLancer()">📥 Importer les factures cochées</button>';
+  ocImportRecap();
 };
 window.ocImportLancer = async function(){
-  const cle = document.getElementById('oc-import-annee').value + '-' + document.getElementById('oc-import-mois').value;
-  const items = window.OC_IMPORT || [];
-  if(!items.length){ ocToast('⚠ Aucun PDF choisi'); return; }
-  const manque = items.filter(x=>!String(x.numero).trim() || !String(x.nom).trim() || !(Number(x.montant)>0));
-  if(manque.length && !confirm(manque.length + ' facture(s) sans numéro, client ou montant. Les importer quand même ?')) return;
-  if(!confirm('Importer ' + items.length + ' PDF dans ' + ocLibelleMois(cle) + ' ?\nIls seront enregistrés comme validés.')) return;
+  const items = (window.OC_IMPORT || []).filter(x=>x.choisi && !x.etat);
+  if(!items.length){ ocToast('⚠ Aucune facture à importer'); return; }
+  const sansNum = items.filter(x=>!String(x.numero).trim());
+  if(sansNum.length){ alert('⛔ ' + sansNum.length + ' facture(s) sans numéro. Ajoutez le numéro (il est écrit sur la facture) ou décochez-les.'); return; }
+  const malDatees = items.filter(x=>!/^20\d\d-(0[1-9]|1[0-2])$/.test(x.cle));
+  if(malDatees.length){ alert('⛔ Année ou mois incorrect pour : ' + malDatees.map(x=>x.numero).join(', ')); return; }
+  const manque = items.filter(x=>!String(x.nom).trim() || !(Number(x.montant)>0));
+  if(manque.length && !confirm(manque.length + ' facture(s) sans client ou montant. Les importer quand même ?')) return;
   if(!window.archiverFactureFirebase){ alert('⛔ Firebase n’est pas prêt. Rechargez et reconnectez-vous en admin.'); return; }
+  // dernier contrôle juste avant l'envoi : rien ne doit déjà exister
+  const { deja, fbOk } = await ocNumerosDejaArchives();
+  if(!fbOk && !confirm('⚠ Firebase n’a pas pu être lu : impossible de vérifier les doublons. Continuer quand même ?')) return;
+  const aEnvoyer = items.filter(x=>!deja.has(x.cle.slice(0,4) + '|' + String(x.numero).trim()));
+  const dejaLa = items.length - aEnvoyer.length;
+  if(!aEnvoyer.length){ ocToast('⚠ Toutes ces factures sont déjà dans l’archive'); return; }
+  const tot = aEnvoyer.reduce((s,x)=>s+(Number(x.montant)||0),0);
+  if(!confirm('Importer ' + aEnvoyer.length + ' facture(s), ' + ocFmt(tot) + ' XPF, dans l’archive ?' + (dejaLa ? '\n(' + dejaLa + ' déjà présente(s), ignorée(s))' : '') + '\nElles seront enregistrées comme validées et payées.')) return;
   ocToast('⏳ Import en cours…');
-  const annee = cle.slice(0,4); const echecs = []; const nouveaux = [];
-  for(const x of items){
-    const f = { anneeNum:annee, numero:String(x.numero||('IMPORT-'+Date.now())).trim() };
+  const echecs = []; const nouveaux = [];
+  for(const x of aEnvoyer){
+    const cle = x.cle, annee = cle.slice(0,4);
+    const f = { anneeNum:annee, numero:String(x.numero).trim() };
     const nomFichier = x.file.name;
     const r = await window.archiverFactureFirebase({
       id: ocIdFacture(f), type:'facture', moisKey:cle, annee, dossier:ocDossierMois(cle), nomFichier, blob:x.file,
-      data:{ numero:f.numero, nomClient:String(x.nom).trim(), montant:Number(x.montant)||0, mois:ocLibelleMois(cle), statutPaye:!!x.payee, statutSuivi: x.payee?'Payée':'Facturée', importe:true, nomFichier }
+      data:{ numero:f.numero, nomClient:String(x.nom).trim(), montant:Number(x.montant)||0, mois:ocLibelleMois(cle), statutPaye:true, statutSuivi:'Payée', importe:true, nomFichier }
     });
-    if(r.ok) nouveaux.push({ numero:f.numero, nom:String(x.nom).trim(), montant:Number(x.montant)||0, mois:ocLibelleMois(cle), anneeNum:annee, moisKey:cle, valide:true, importe:true, urlPdf:r.url, statutSuivi: x.payee?'Payée':'Facturée', dateGeneration:new Date().toISOString() });
+    if(r.ok) nouveaux.push({ numero:f.numero, nom:String(x.nom).trim(), montant:Number(x.montant)||0, mois:ocLibelleMois(cle), anneeNum:annee, moisKey:cle, valide:true, importe:true, urlPdf:r.url, statutSuivi:'Payée', dateGeneration:new Date().toISOString() });
     else echecs.push(x.file.name + ' : ' + r.err);
   }
   const histo = OS.get('factHisto', []);
-  nouveaux.forEach(n=>histo.push(n));
+  const presents = new Set(histo.map(h=>String(h.anneeNum) + '|' + String(h.numero)));
+  nouveaux.forEach(n=>{ if(!presents.has(n.anneeNum + '|' + n.numero)) histo.push(n); });
   OS.set('factHisto', histo);
   window.OC_IMPORT = [];
   document.getElementById('oc-import-liste').innerHTML = '';
   const inp = document.getElementById('oc-import-fichiers'); if(inp) inp.value = '';
   ocRenderHistoFactures();
-  if(echecs.length) alert('⛔ ' + nouveaux.length + ' importée(s), ' + echecs.length + ' ÉCHEC(S) :\n\n' + echecs.join('\n'));
-  else ocToast('✅ ' + nouveaux.length + ' facture(s) importée(s) dans ' + ocLibelleMois(cle));
+  if(echecs.length) alert('⛔ ' + nouveaux.length + ' importée(s), ' + echecs.length + ' ÉCHEC(S) :\n\n' + echecs.join('\n') + '\n\nRechoisissez les PDF : celles déjà importées seront ignorées.');
+  else ocToast('✅ ' + nouveaux.length + ' facture(s) importée(s) dans l’archive');
 };
 
 window.ocTelechargerArchiveAnnee = function(annee){
