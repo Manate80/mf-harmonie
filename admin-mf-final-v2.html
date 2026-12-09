@@ -1930,6 +1930,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       <select id="oc-import-annee" class="oc-select" style="width:auto"><option>2026</option><option>2025</option><option>2027</option></select>
     </div>
     <input type="file" id="oc-import-fichiers" accept="application/pdf" multiple onchange="ocImportPreparer(this)">
+    <button class="oc-btn oc-btn-sm" style="width:auto;margin-top:8px" onclick="ocImportDepuisDrive()">📥 Importer depuis Drive</button>
     <div id="oc-import-liste" style="margin-top:8px"></div>
   </div>
 </div>
@@ -5167,6 +5168,55 @@ window.ocImportPreparer = async function(input){
     </div>`).join('') +
     '<div class="oc-note" style="margin-top:6px">Vérifiez le numéro, le client et le montant (corrigez si vide), puis importez.</div>' +
     '<button class="oc-btn" style="margin-top:8px;background:linear-gradient(135deg,#27ae60,#1e8449)" onclick="ocImportLancer()">📥 Importer dans le mois choisi</button>';
+};
+window.ocImportDepuisDrive = async function(){
+  const dossierId = prompt('ID du dossier Drive à importer :', '1Ubu_Ut6iCy_5FPegw1hCzjco9Hwqq2c9');
+  if(!dossierId) return;
+  if(!window.archiverFactureFirebase){ alert('⛔ Firebase n’est pas prêt. Rechargez et reconnectez-vous en admin.'); return; }
+  const {getAuth}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
+  const user=getAuth(app).currentUser; if(!user){ alert('⛔ Reconnectez-vous en admin.'); return; }
+  const jeton=await user.getIdToken();
+  const URL_FN='https://us-central1-mf-harmonie-des-iles.cloudfunctions.net/lirePdfsDrive';
+  const appel=async (debut)=>{ const r=await fetch(URL_FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jeton},body:JSON.stringify({dossierId,debut})}); const j=await r.json(); if(!r.ok) throw new Error(j.err||r.status); return j; };
+  const MOIS_LONG={'janvier':'01','février':'02','mars':'03','avril':'04','mai':'05','juin':'06','juillet':'07','août':'08','septembre':'09','octobre':'10','novembre':'11','décembre':'12'};
+  const deja=new Set((OS.get('factHisto',[])||[]).map(h=>h.moisKey+'|'+h.numero));
+  let debut=0, ok=0, doublons=0; const echecs=[];
+  ocToast('⏳ Import depuis Drive…');
+  try{
+    let lot;
+    do{
+      lot=await appel(debut);
+      for(const f of lot.fichiers){
+        try{
+          const bin=Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0));
+          const file=new File([bin],f.nom,{type:'application/pdf'});
+          const txt=await ocLireTextePdf(file);
+          const mMois=txt.match(/(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre)\s+(\d{4})/i);
+          if(!mMois) throw new Error('mois introuvable sur la facture');
+          const cle=mMois[2]+'-'+MOIS_LONG[mMois[1].toLowerCase()];
+          const mNum=txt.match(/N°\s*(\d{6,12})/) || f.nom.match(/^(\d{6,12})/);
+          if(!mNum) throw new Error('numéro introuvable');
+          const numero=mNum[1];
+          if(deja.has(cle+'|'+numero)){ doublons++; continue; }
+          const mMont=txt.match(/MONTANT\s+TOTAL\s*:?\s*([\d\s  .,]+?)\s*XPF/i);
+          const montant=mMont?(parseInt(mMont[1].replace(/\D/g,''),10)||0):0;
+          const nomClient=f.nom.replace(/\.pdf$/i,'').replace(/^\d+\s*/,'').replace(/\s+(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)$/i,'').trim();
+          const annee=cle.slice(0,4);
+          const r=await window.archiverFactureFirebase({
+            id:ocIdFacture({anneeNum:annee,numero}), type:'facture', moisKey:cle, annee, dossier:ocDossierMois(cle), nomFichier:f.nom, blob:file,
+            data:{numero, nomClient, montant, mois:ocLibelleMois(cle), statutPaye:false, statutSuivi:'Facturée', importe:true, nomFichier:f.nom, driveId:f.id}
+          });
+          if(!r.ok) throw new Error(r.err);
+          deja.add(cle+'|'+numero);
+          const histo=OS.get('factHisto',[]); histo.push({numero, nom:nomClient, montant, mois:ocLibelleMois(cle), anneeNum:annee, moisKey:cle, valide:true, importe:true, urlPdf:r.url, statutSuivi:'Facturée', dateGeneration:new Date().toISOString()}); OS.set('factHisto',histo);
+          ok++;
+        }catch(e){ echecs.push(f.nom+' : '+(e&&e.message||e)); }
+      }
+      debut=lot.suivant;
+    }while(debut!==null && debut!==undefined);
+  }catch(e){ alert('⛔ Lecture du Drive impossible : '+(e&&e.message||e)); return; }
+  ocRenderHistoFactures();
+  alert('✅ '+ok+' importée(s), '+doublons+' déjà dans l’archive (ignorée(s))'+(echecs.length?'\n\n⛔ '+echecs.length+' échec(s) :\n'+echecs.join('\n'):''));
 };
 window.ocImportLancer = async function(){
   const cle = document.getElementById('oc-import-annee').value + '-' + document.getElementById('oc-import-mois').value;
