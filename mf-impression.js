@@ -735,3 +735,24 @@ function mfImpression2PagesHtml(style) {
   return '<label title="Réglage pour TOUTES les chansons (admin seulement) : paroles imprimées sur 2 pages, en gros caractères" style="' + (style || 'display:inline-flex;align-items:center;gap:4px;font-size:11px;') + '">'
     + '<input type="checkbox" class="mf-imp-2p"' + (mfImpression2Pages() ? ' checked' : '') + ' onchange="mfImpression2PagesChoisir(this.checked)"> 📄 2 pages (toutes les chansons)</label>';
 }
+
+// Traduction ligne par ligne lue dans la fiche Immersion faite par le Générateur (.trad-l : .o = original, .a = « -> traduction »),
+// remise au format du JSON (« original => traduction », titres de section) pour que l'impression suive ce que voient les élèves.
+function _mfTradTexteImmersion(html) {
+  if (!html || html.indexOf('trad-l') < 0) return '';
+  try {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const lbl = Array.from(d.querySelectorAll('.trad-lbl')).find(e => /ligne\s+par\s+ligne/i.test(e.textContent || ''));
+    const boite = lbl && lbl.parentElement; if (!boite) return '';
+    const out = [];
+    Array.from(boite.children).forEach(el => {
+      if (el === lbl) return;
+      if (el.classList.contains('trad-l')) {
+        const o = el.querySelector('.o'), a = el.querySelector('.a'); if (!o || !a) return;
+        const ot = (o.textContent || '').trim(), t = (a.textContent || '').replace(/^\s*->\s*/, '').trim();
+        if (ot && t) out.push(ot + ' => ' + t);
+      } else { const t = (el.textContent || '').trim(); if (t) out.push(t); }
+    });
+    return out.some(l => l.indexOf(' => ') > 0) ? out.join('\n') : '';
+  } catch (e) { return ''; }
+}

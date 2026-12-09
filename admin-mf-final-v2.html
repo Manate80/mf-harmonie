@@ -1960,7 +1960,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 
 <!-- jsPDF (CDN) — uniquement utilisé pour le générateur de factures -->
 <!-- ══ MF PROGRESSION — noyau commun (identique dans admin / mf-prof / mf-eleve) ══ -->
-<script src="mf-impression.js?v=20261210c"></script>
+<script src="mf-impression.js?v=20261210d"></script>
 <script>
 /* Montants ± : clavier téléphone sans "−" → champ texte + bouton ± ; lecture tolérante (−, espaces, virgule) */
 window.ocLireMontant=function(v){
@@ -9790,7 +9790,8 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   if (ch && langue !== 'tah' && !aTradJson) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
   if (!avecTrad) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
   if (ch) {
-    const fr = _mfTradVoixSuivreParoles(_mfTradPlat(ch['m-traduction-lignes']), ch);
+    // La traduction imprimée suit la fiche Immersion (celle que voient les élèves) ; le JSON sert si la fiche n'en a pas, ou en 3 colonnes (français et anglais alignés)
+    const fr = _mfTradVoixSuivreParoles(_mfTradPlat(((!cols3 && _mfTradTexteImmersion(c.svgImmersion)) || ch['m-traduction-lignes'])), ch);
     if (fr.length) {
       if (cols3) opts.tradEn = _mfTradVoixSuivreParoles(_mfTradPlat(ch['m-anglais']), ch);
       _imprimerAvecChoixPlace(c, cid, fr, mode, taille / 100, align, opts, ''); return;
