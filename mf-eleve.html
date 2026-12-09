@@ -3081,10 +3081,14 @@ function consoleAudioResynchroniser(cid) {
         if (_h.length >= 5) { st._pauseRs[idx] = _maintenant + 10000; st._lag[idx] = 0; st._rsHist[idx] = []; return; }
         _h.push(_maintenant);
         st._nbRs[idx] = (st._nbRs[idx] || 0) + 1;
-        if (st._nbRs[idx] >= 2 && ecart > 0.05 && ecart < 0.8) {
-          st._lag[idx] = (st._lag[idx] !== undefined) ? (st._lag[idx] * 0.5 + ecart * 0.5) : ecart;
+        // Dès le 2e recalage, l'écart constaté = erreur du dernier essai (retard réel - retard appris) :
+        // on l'ajoute au retard appris, dans les deux sens (une piste repartie EN AVANCE fait baisser le retard appris).
+        if (st._nbRs[idx] >= 2 && Math.abs(ecart) < 0.8) {
+          st._lag[idx] = Math.min(0.9, Math.max(0, (st._lag[idx] || 0) + ecart));
           a._mfLag = st._lag[idx];
         }
+        (a._mfEcarts = a._mfEcarts || []).push(Math.round(ecart * 1000)); // pour le diagnostic : derniers écarts constatés
+        if (a._mfEcarts.length > 8) a._mfEcarts.shift();
         cible = refTime + (st._lag[idx] || 0);
       }
       if (!_apple) {
@@ -9015,7 +9019,7 @@ MFAUTO.envoyer = async function (st, cid, causes, nbSec) {
     Object.keys(st.audios || {}).slice(0, 12).forEach(function (i) {
       var a = st.audios[i]; if (!a || typeof a.paused !== 'boolean') return;
       var tp = ''; try { if (a.buffered && a.buffered.length) tp = ' tampon→' + a.buffered.end(a.buffered.length - 1).toFixed(0) + ' s'; } catch (x) {}
-      L.push('  #' + i + ' ' + (a.paused ? 'pause' : 'joue') + ' t=' + a.currentTime.toFixed(2) + ' prêt=' + a.readyState + tp + ((st._nbRs && st._nbRs[i]) ? ' · repositionnée ' + st._nbRs[i] + '×' : '') + (a._mfLag ? ' · retard mesuré ' + Math.round(a._mfLag * 1000) + ' ms' : ''));
+      L.push('  #' + i + ' ' + (a.paused ? 'pause' : 'joue') + ' t=' + a.currentTime.toFixed(2) + ' prêt=' + a.readyState + tp + ((st._nbRs && st._nbRs[i]) ? ' · repositionnée ' + st._nbRs[i] + '×' : '') + (a._mfLag ? ' · retard mesuré ' + Math.round(a._mfLag * 1000) + ' ms' : '') + ((a._mfEcarts && a._mfEcarts.length) ? ' · écarts avant recalage (ms) : ' + a._mfEcarts.join(' / ') : ''));
     });
     L.push('\n██ DERNIÈRES ACTIONS DE L\'ÉLÈVE (' + MFAUTO.actions.length + ')');
     MFAUTO.actions.slice(-25).forEach(function (x) { L.push(' ' + hms(x.t) + '  ' + x.x); });
