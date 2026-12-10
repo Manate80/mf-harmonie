@@ -1,7 +1,8 @@
 // MF Harmonie — Impression des paroles (règle unique, identique pour toutes les chansons, admin et élèves)
 function _imprimerAvecChoixPlace(c, cid, trad, mode, facteur, align, opts, raison) {
   const nb = opts.nbParoles || (trad ? trad.length : 0);
-  if (opts.place === 'dessous2') opts = Object.assign({}, opts, { place: 'dessous' });
+  // Règle figée : traduction TOUJOURS sous la chanson (jamais sur le côté), quel que soit le réglage enregistré
+  if (!opts.basique) opts = Object.assign({}, opts, { place: 'dessous' });
   const mesurable = trad && trad.length && !opts.cols3 && nb <= 60;
   // Sur le côté : une seule colonne de paroles (chaque traduction en face de sa ligne) ; sous la chanson : paroles sur 2 ou 3 lignes côte à côte.
   // Même règles pour tous les chants : on essaie chaque mise en page et on garde celle qui donne les paroles les plus grandes.
@@ -40,6 +41,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   // « 2 lignes » range déjà les paroles en 2 colonnes alignées : le découpage « 2 colonnes par couleur » en plus donnerait 4 colonnes minuscules.
   // On applique donc la même mise en page (traduction sous la chanson, qui suit exactement l'affichage des paroles).
   if (opts.place === 'dessous2') opts = Object.assign({}, opts, { place: 'dessous' });
+  if (!opts.basique && !opts.cols3) opts = Object.assign({}, opts, { place: 'dessous' }); // règle figée : traduction sous la chanson
   // « Sous la chanson » = paroles toujours en 2 lignes côte à côte, traduction sous chaque colonne (2 colonnes automatiques si la chanson est longue)
   if (opts.place === 'dessous' && (mode === 'auto' || mode === '1')) mode = '2';
   // « Sur le côté » : une seule colonne de paroles, pour que chaque traduction reste en face de sa ligne
@@ -475,19 +477,20 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         }
         return 0;
       };
+      // Traduction sous la chanson : taille FIXÉE à 80 % de celle des paroles (12 px au moins, jamais plus grande que les paroles).
+      // On recalcule quelques fois : la taille des paroles dépend de la place prise par la traduction.
+      const tailleTrad = hp => { const p = hp / 1.15; return Math.max(Math.min(12, p * 0.9), Math.min(22, p * 0.8)); };
       const ajusterBas = () => {
         refaireDessous();
-        const bls = Array.from(belowEl.querySelectorAll('.mfp-bl')).filter(x => x.textContent.trim());
-        let ok = false, fsOk = 8;
-        for (let fs = 20; fs >= 8; fs -= 1) {
-          belowEl.style.fontSize = fs + 'px';
-          const t = ajusterZoomBase(); if (!t) continue;
-          const r = d.createRange(); if (!bls[0]) { fsOk = fs; ok = true; break; }
-          r.selectNodeContents(bls[0]); const ht = r.getBoundingClientRect().height, hp = hauteurParole();
-          if (hp && ht && hp / ht >= 1.4) { ok = true; fsOk = fs; break; }
+        let fs = 14; belowEl.style.fontSize = fs + 'px';
+        let t = ajusterZoomBase();
+        for (let k = 0; k < 5; k++) {
+          const hp = hauteurParole(); if (!hp) break;
+          const nf = tailleTrad(hp); if (Math.abs(nf - fs) < 0.3) break;
+          fs = nf; belowEl.style.fontSize = fs + 'px'; t = ajusterZoomBase();
         }
-        belowEl.style.fontSize = (ok ? fsOk : 8) + 'px';
-        return ajusterZoomBase();
+        while (!t && fs > 12) { fs -= 1; belowEl.style.fontSize = fs + 'px'; t = ajusterZoomBase(); }
+        return t;
       };
       const ajusterZoom = () => {
         if (belowEl) return ajusterBas();
@@ -690,8 +693,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
             const r = d.createRange(); r.selectNodeContents(n); const q = r.getClientRects()[0]; if (q && q.height > 0) { hp = q.height / 1.15; break; }
           }
         }
-        const fmax = Math.max(9, Math.min(20, hp ? hp * 0.8 : 14));
-        for (let fs = fmax; fs >= 9; fs -= 0.5) { belF.style.fontSize = fs + 'px'; belF.querySelectorAll('.mfp-bl').forEach(x => { x.style.fontSize = ''; }); if (page.offsetHeight <= dispo) break; }
+        // Taille fixée (80 % des paroles, 12 px au moins) : si la page déborde, tout diminue ENSEMBLE juste après (réduction de la page)
+        const fsT = hp ? Math.max(Math.min(12, hp * 0.9), Math.min(22, hp * 0.8)) : 14;
+        belF.style.fontSize = fsT + 'px'; belF.querySelectorAll('.mfp-bl').forEach(x => { x.style.fontSize = ''; });
       }
     }
     // Tout sur une page A4 : réduction progressive jusqu'à tenir (hauteur utile 277 mm ≈ 1044 px)

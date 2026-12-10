@@ -1748,7 +1748,7 @@ window.startEleveListener = async function(identifiant, collection_name) {
 
 </script>
 
-<script src="mf-impression.js?v=20261210d"></script>
+<script src="mf-impression.js?v=20261210e"></script>
 <script>
 // ══ DONNÉES ══
 // ══ CHANSONS — gardées en mémoire (copie locale du navigateur = bonus, jamais indispensable) ══
@@ -5905,6 +5905,8 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   }
   // Pas de source JSON (ou sans traduction ligne par ligne) : ancien fonctionnement, lecture de l'encadré de la fiche Immersion
   opts.json = false; opts.cols3 = false;
+  // Fiche Immersion faite par le Générateur : lecture précise des lignes (sans les lignes tahitiennes ni les flèches)
+  { const frI = _mfTradPlat(_mfTradTexteImmersion(c.svgImmersion)); if (frI.length) { _imprimerAvecChoixPlace(c, cid, frI, mode, taille / 100, align, opts, ''); return; } }
   _extraireTraductionImmersion(c.svgImmersion, c.titre, function(trad, raison) { _imprimerAvecChoixPlace(c, cid, trad, mode, taille / 100, align, opts, (ch ? 'pas de traduction ligne par ligne dans le JSON — ' : 'pas de source JSON — ') + (raison || '')); });
 }
 // Traduction imprimée : les voix suivent le même code que les paroles — (hommes) bleu, {femmes} rose, *mixte* vert, soulignés ; « (?) » reste en couleur normale.
@@ -5943,7 +5945,7 @@ function mfControlesImpressionEleve(c, cid) {
     + '<select id="' + cid + '-pdftaille" onchange="try{localStorage.setItem(\'mfPdfTaille_' + c.id + '\',this.value)}catch(e){}" title="Taille du texte dans le PDF" style="' + st + '">' + opt([['70','Taille −−'],['85','Taille −'],['100','Taille : Auto'],['115','Taille +'],['130','Taille ++'],['150','Taille +++'],['175','Taille ++++']], g('mfPdfTaille_','100')) + '</select>'
     + '<label title="Décale tous les accords vers la gauche (−) ou la droite (+) dans le PDF" style="' + lb + '">Accords <input type="range" id="' + cid + '-pdfalign" min="-12" max="12" step="1" value="' + g('mfPdfAlign_','0') + '" oninput="try{localStorage.setItem(\'mfPdfAlign_' + c.id + '\',this.value)}catch(e){}" style="width:90px;"></label>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-pdftrad"' + (g('mfPdfTrad_','1') !== '0' ? ' checked' : '') + ' onchange="try{localStorage.setItem(\'mfPdfTrad_' + c.id + '\',this.checked?\'1\':\'0\')}catch(e){}"> 🌐 Traduction</label>'
-    + '<select id="' + cid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" style="' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], g('mfPdfPlace_','auto')) + '</select>'
+    + '<select id="' + cid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" hidden style="display:none;' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], g('mfPdfPlace_','auto')) + '</select>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-pdfcols3"' + (c3 ? ' checked' : '') + ' onchange="mfChoisirCols3(\'' + c.id + '\',this.checked)"> Affichage 3 colonnes</label>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-langfr"' + (lg === 'fr' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'fr\',this.checked,\'' + cid + '\')"> Chanson en français</label>'
     + '<label style="' + lb + '"><input type="checkbox" id="' + cid + '-langen"' + (lg === 'en' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'en\',this.checked,\'' + cid + '\')"> Chanson en anglais</label>'

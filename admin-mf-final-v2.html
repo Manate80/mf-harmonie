@@ -1960,7 +1960,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 
 <!-- jsPDF (CDN) — uniquement utilisé pour le générateur de factures -->
 <!-- ══ MF PROGRESSION — noyau commun (identique dans admin / mf-prof / mf-eleve) ══ -->
-<script src="mf-impression.js?v=20261210d"></script>
+<script src="mf-impression.js?v=20261210e"></script>
 <script>
 /* Montants ± : clavier téléphone sans "−" → champ texte + bouton ± ; lecture tolérante (−, espaces, virgule) */
 window.ocLireMontant=function(v){
@@ -9799,6 +9799,8 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   }
   // Pas de source JSON (ou sans traduction ligne par ligne) : ancien fonctionnement, lecture de l'encadré de la fiche Immersion
   opts.json = false; opts.cols3 = false;
+  // Fiche Immersion faite par le Générateur : lecture précise des lignes (sans les lignes tahitiennes ni les flèches)
+  { const frI = _mfTradPlat(_mfTradTexteImmersion(c.svgImmersion)); if (frI.length) { _imprimerAvecChoixPlace(c, cid, frI, mode, taille / 100, align, opts, ''); return; } }
   _extraireTraductionImmersion(c.svgImmersion, c.titre, function(trad, raison) { _imprimerAvecChoixPlace(c, cid, trad, mode, taille / 100, align, opts, (ch ? 'pas de traduction ligne par ligne dans le JSON — ' : 'pas de source JSON — ') + (raison || '')); });
 }
 // Traduction imprimée : les voix suivent le même code que les paroles — (hommes) bleu, {femmes} rose, *mixte* vert, soulignés ; « (?) » reste en couleur normale.
@@ -9892,7 +9894,7 @@ function buildPanneauBiblioAdmin(c) {
           const lb = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--blanc);';
           let pl = 'auto'; try { pl = localStorage.getItem('mfPdfPlace_' + c.id) || 'auto'; } catch(e) {}
           const lg = _mfLangueChanson(c), c3 = _mfCols3(c);
-          return '<select id="' + cfCid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" style="' + st + '">'
+          return '<select id="' + cfCid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" hidden style="display:none;' + st + '">'
             + [['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === pl ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
             + '<label title="Affichage 3 colonnes : Māori | English | Français (chants de Rarotonga…)" style="' + lb + '"><input type="checkbox" id="' + cfCid + '-pdfcols3"' + (c3 ? ' checked' : '') + ' onchange="mfChoisirCols3(\'' + c.id + '\',this.checked)"> Affichage 3 colonnes</label>'
             + '<label title="Chanson en français : pas de traduction, paroles pleine page" style="' + lb + '"><input type="checkbox" id="' + cfCid + '-langfr"' + (lg === 'fr' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'fr\',this.checked,\'' + cfCid + '\')"> Chanson en français</label>'
@@ -12356,7 +12358,7 @@ function mfBiblioInjecter() {
       + '<select class="tl" title="Taille du texte dans le PDF" style="' + st + '">' + opt([['70','Taille −−'],['85','Taille −'],['100','Taille : Auto'],['115','Taille +'],['130','Taille ++'],['150','Taille +++'],['175','Taille ++++']], t) + '</select>'
       + '<label title="Décale tous les accords vers la gauche (−) ou la droite (+) dans le PDF" style="' + lb + '">Accords <input class="al" type="range" min="-12" max="12" step="1" value="' + al + '" style="width:90px;"></label>'
       + '<label title="Mettre l\'encadré de traduction (fiche Immersion) dans le PDF" style="' + lb + '"><input class="tr" type="checkbox"' + (on ? ' checked' : '') + '> 🌐 Traduction</label>'
-      + '<select class="pl" title="Où mettre la traduction dans le PDF" style="' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], pl) + '</select>'
+      + '<select class="pl" title="Où mettre la traduction dans le PDF" hidden style="display:none;' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], pl) + '</select>'
       + '<label title="Affichage 3 colonnes : Māori | English | Français (chants de Rarotonga…)" style="' + lb + '"><input class="c3" type="checkbox"' + (c3 ? ' checked' : '') + '> Affichage 3 colonnes</label>'
       + '<label title="Chanson en français : pas de traduction, paroles pleine page" style="' + lb + '"><input class="lf" type="checkbox"' + (lg === 'fr' ? ' checked' : '') + '> Chanson en français</label>'
       + '<label title="Chanson en anglais : pas de traduction, paroles pleine page" style="' + lb + '"><input class="le" type="checkbox"' + (lg === 'en' ? ' checked' : '') + '> Chanson en anglais</label>'
