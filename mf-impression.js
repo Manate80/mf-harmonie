@@ -82,7 +82,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   if (dessous) {
     const corps = arr => { let precSec = null; return arr.map(l => {
       const nouv = precSec !== null && l.sec !== precSec; precSec = l.sec;
-      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>';
+      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" data-o="' + esc(l.o || '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>';
     }).join(''); };
     if (dessous2) {
       // 2 colonnes : couplets + pont à gauche, refrain + finale à droite (même répartition que les paroles)
@@ -250,13 +250,31 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     // Traduction SOUS la chanson : une rangée de traduction par rangée de paroles (lignes collées → traductions à la suite,
     // séparées par « / »), en pleine largeur. Refaite à chaque essai de mise en page, pour que le calcul de taille voie la page finale.
     const belInit = d.querySelector('.mfp-below:not(.mfp-below2)');
-    const tradDessous = belInit ? Array.from(belInit.querySelectorAll('.mfp-bl')).filter(x => x.textContent.trim()).map(x => x.textContent) : [];
+    const blsInit = belInit ? Array.from(belInit.querySelectorAll('.mfp-bl')).filter(x => x.textContent.trim()) : [];
+    const tradDessous = blsInit.map(x => x.textContent), tradO = blsInit.map(x => _normT(x.getAttribute('data-o') || ''));
+    const joindre = arr => arr.reduce((acc, t, k) => acc + (k ? (/[,;.!?:…]\s*$/.test(arr[k - 1]) ? ' ' : ', ') : '') + t, '');
     const refaireDessous = () => {
       if (!left || !belInit || !tradDessous.length) return;
       const soloA = l => { const cl = l.cloneNode(true); cl.querySelectorAll('.ch,.chb,.accord').forEach(x => x.remove()); return !cl.textContent.replace(/[\s .]+/g, ''); };
       const toutes = Array.from(left.querySelectorAll('.ligne')).filter(l => !l.classList.contains('mfp-suite') && !l.querySelector('.ligne') && w.getComputedStyle(l).display !== 'none' && !soloA(l));
-      if (toutes.length < tradDessous.length) return;
-      const idx = new Map(), resB = assocLignes(toutes, tradDessous.length); toutes.forEach((l, i) => { if (resB[i] >= 0 && resB[i] < tradDessous.length) idx.set(l, resB[i]); });
+      const idx = new Map(); // ligne de paroles → ses traductions (une ou plusieurs)
+      if (toutes.length >= tradDessous.length) {
+        const resB = assocLignes(toutes, tradDessous.length); toutes.forEach((l, i) => { if (resB[i] >= 0 && resB[i] < tradDessous.length) idx.set(l, [resB[i]]); });
+      } else {
+        // Plus de lignes de traduction que de paroles (une ligne traduite en deux) : on relie chaque traduction à sa ligne d'origine (JSON)
+        if (!tradO.every(Boolean)) return;
+        const txt = l => { const cl = l.cloneNode(true); cl.querySelectorAll('.ch,.chb,.accord').forEach(x => x.remove()); return _normT(cl.textContent); };
+        const pris = new Set();
+        toutes.forEach(l => {
+          const t = txt(l); if (!t) return;
+          const ok = k => tradO[k] === t || (t.length >= 8 && tradO[k].indexOf(t) === 0);
+          let k0 = tradO.findIndex((_, k) => !pris.has(k) && ok(k));
+          if (k0 < 0) k0 = tradO.findIndex((_, k) => ok(k)); if (k0 < 0) return;
+          const g = [k0]; for (let k = k0 + 1; k < tradO.length && tradO[k] === tradO[k0]; k++) g.push(k);
+          g.forEach(k => pris.add(k)); idx.set(l, g);
+        });
+        if (pris.size < tradDessous.length) return;
+      }
       const unites = Array.from(left.querySelectorAll('.paire,.ligne')).filter(u => !u.parentElement.closest('.paire') && (u.classList.contains('paire') || !u.querySelector('.ligne')));
       const wrap = d.createElement('div');
       let precBloc = null, nbRows = 0;
@@ -266,9 +284,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
         const row = d.createElement('div'); row.className = 'mfp-bl'; row.style.cssText = 'line-height:1.25;margin:0;';
         const bloc = u.closest('.bloc'); if (precBloc !== null && bloc !== precBloc) row.style.marginTop = '.45em'; precBloc = bloc;
         lg.forEach((l, k) => {
-          const sp = d.createElement('span'); sp.textContent = tradDessous[idx.get(l)];
+          const sp = d.createElement('span'); sp.textContent = joindre(idx.get(l).map(k => tradDessous[k]));
           sp.style.setProperty('color', w.getComputedStyle(l).color, 'important');
-          if (k) { const v = d.createElement('span'); v.textContent = /[,;.!?:…]\s*$/.test(tradDessous[idx.get(lg[k - 1])]) ? ' ' : ', '; v.style.setProperty('color', w.getComputedStyle(lg[k - 1]).color, 'important'); row.appendChild(v); }
+          if (k) { const v = d.createElement('span'); v.textContent = /[,;.!?:…]\s*$/.test(joindre(idx.get(lg[k - 1]).map(j => tradDessous[j]))) ? ' ' : ', '; v.style.setProperty('color', w.getComputedStyle(lg[k - 1]).color, 'important'); row.appendChild(v); }
           row.appendChild(sp);
         });
         wrap.appendChild(row); nbRows++;
