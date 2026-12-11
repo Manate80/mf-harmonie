@@ -89,7 +89,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     + '<div class="mfp-pat">' + fl + '</div></div></div>'
     + (diag && !diagDansEntete ? '<div class="mfp-diags">' + diag + '</div>' : '');
 
-  const css = '<style>@page{size:A4;margin:5mm;}html,body{margin:0!important;padding:0!important;background:#fff!important;}'
+  const css = '<meta name="viewport" content="width=device-width, initial-scale=1"><style>@page{size:A4;margin:5mm;}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-text-size-adjust:100%!important;-moz-text-size-adjust:100%!important;text-size-adjust:100%!important;}.mfp-outer,.mfp-outer *{max-height:1000000px;}'
     + '.mfp-outer{width:755px;overflow:hidden;font-family:Georgia,serif;}.mfp-page{transform-origin:top left;}'
     + '.mfp-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px;}'
     + '.mfp-hl{width:90px;flex:none;text-align:left;}.mfp-leg{display:flex;flex-direction:column;gap:2px;margin-top:4px;}'
