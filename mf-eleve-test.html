@@ -1553,6 +1553,8 @@ window.chargerConfigSecours = async function() {
   await lire('diagrammes_formules', 'mfhi5_diagrammes_formules', liste);
   await lire('lexique_formules', 'mfhi5_lexique_formules', liste);
   await lire('lexique_reo', 'mfhi5_lexique_reo', liste);
+  await lire('starter_chants', 'mfhi5_starter_chants', liste);   // chants Starter choisis par le prof (admin)
+  try { if (window.mfShChantsMaj) window.mfShChantsMaj(); } catch (e) {}
   const convertir = function(d) {
     if (!d || !d.data) return undefined;
     const out = {};
@@ -8987,9 +8989,11 @@ body{padding-top:34px;}
     var y = window.scrollY; render(); window.scrollTo(0, y);
   };
   function liste(arr){ return '<ul class="sh-pts">' + arr.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
-  // ── Chants choisis dans la bibliothèque pour chaque niveau (page de test : enregistrés sur cet appareil) ──
-  var CLE_CHANTS = 'mf_test_chants_niveaux';
-  function lireChants(){ try { return JSON.parse(localStorage.getItem(CLE_CHANTS) || '{}') || {}; } catch(e){ return {}; } }
+  // ── Chants de chaque niveau : choisis par le professeur dans l'admin (Studio → 🎓 Chants Starter),
+  //    les mêmes pour tous les élèves, lus dans Firebase (config/starter_chants). L'élève ne choisit plus. ──
+  var CLE_CHANTS = 'mfhi5_starter_chants';
+  function lireChants(){ try { var l = JSON.parse(localStorage.getItem(CLE_CHANTS) || '[]') || [], o = {}; (Array.isArray(l) ? l : []).forEach(function(e){ if (e && e.k && e.id) o[e.k] = String(e.id); }); return o; } catch(e){ return {}; } }
+  window.mfShChantsMaj = function(){ try { if (pg && pg.classList.contains('on')) { var y = window.scrollY; render(); window.scrollTo(0, y); } } catch(e){} };
   function ecrireChants(o){ try { localStorage.setItem(CLE_CHANTS, JSON.stringify(o)); } catch(e){} }
   function listeBiblio(){ try { var arr = LS.getArr('chansons') || []; return arr.filter(function(c){ try { return typeof chansonAccessible === 'function' ? chansonAccessible(c) : true; } catch(e){ return true; } }); } catch(e){ return []; } }
   function titreChant(id){ var c = listeBiblio().concat(LS.getArr('chansons') || []).find(function(x){ return String(x.id) === String(id); }); return c ? c.titre : null; }
@@ -9041,14 +9045,14 @@ body{padding-top:34px;}
       return '<div class="ap-bloc" onclick="mfShOuv(\'' + k + '\')"><div class="ap-i">🎶</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1]) + '</div></div>' + compteur + '<div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
         + (o ? Array.apply(null,Array(x[2]||3)).map(function(_,n0){
             var n = n0 + 1, cle = N.nom + '|' + x[0] + '|' + n, id = sauve[cle], t = id ? titreChant(id) : null;
-            if (t) return '<div class="sh-chant"><span class="pl" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">▶</span><span style="flex:1;cursor:pointer;" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">' + esc(t) + '</span><button class="sh-btn" style="min-height:30px;padding:2px 10px;" onclick="mfShChoisir(\'' + cle + '\')">Changer</button><button class="sh-btn" style="min-height:30px;padding:2px 10px;" onclick="mfShRetirer(\'' + cle + '\')">✕</button></div>';
-            return '<div class="sh-chant" style="cursor:pointer;" onclick="mfShChoisir(\'' + cle + '\')"><span class="pl">+</span>Chant ' + n + ' : ajouter un chant<span class="en">bibliothèque</span></div>';
+            if (t) return '<div class="sh-chant"><span class="pl" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">▶</span><span style="flex:1;cursor:pointer;" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">' + esc(t) + '</span></div>';
+            return '<div class="sh-chant" style="opacity:.55;"><span class="pl">·</span>Chant ' + n + ' : bientôt</div>';
           }).join('') : '');
     }).join('');
   }
   function onglets(){
     var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
-    return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
+    return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(niv:)?(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
       return '<button class="' + (actif ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
   // ── Exercices de Premiers pas : 3 étapes (2, 3 puis 4 accords). On touche un exercice : lecteur animé

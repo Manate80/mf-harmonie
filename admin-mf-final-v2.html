@@ -822,6 +822,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       <button class="stab on" onclick="goStab('stu','generateur',this)">⚡ Générateur</button>
       <button class="stab" onclick="goStab('stu','bibliotheque',this);renderBiblioAdmin()">📖 Chanson à finaliser</button>
       <button class="stab" onclick="goStab('stu','outils',this);setOutilsAdminTab('diagrammes')">🔧 Outils</button>
+      <button class="stab" onclick="goStab('stu','starterchants',this);renderChantsStarterAdmin()">🎓 Chants Starter</button>
     </div>
 
     <!-- GÉNÉRATEUR -->
@@ -1276,6 +1277,12 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       </div>
       <!-- LISTE DES CHANSONS -->
       <div id="biblio-admin-liste"></div>
+    </div>
+
+    <!-- CHANTS STARTER : chants de chaque niveau, choisis ici, les mêmes pour tous les élèves (config/starter_chants) -->
+    <div id="stu-starterchants" class="spage">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">Choisis les chants de chaque niveau du Starter Ukulélé. Ce sont les mêmes pour tous les élèves ; ils voient seulement les chants choisis (case vide = « bientôt »).</p>
+      <div id="starter-chants-admin"></div>
     </div>
 
     <!-- OUTILS (regroupe Diagrammes / Patterns / Accordeur / Métronome / Lexique) -->
@@ -6511,6 +6518,85 @@ window.addEventListener('load', function() {
   history.pushState({ navType: 'init' }, '', location.href);
 });
 
+// ══ CHANTS STARTER : le prof choisit les chants de chaque niveau (mêmes cases que la page Starter de l'élève) ══
+// Enregistrés dans Firebase : config/starter_chants = { list: [{ k: 'Débutant|Boléro|1', id: '<id chanson>' }, …] }
+// Les niveaux, rythmes et nombres de cases doivent rester ceux de NIVD dans mf-eleve-test.html.
+const STARTER_NIVEAUX = [
+  { nom: 'Débutant', ry: [['Boléro', 6], ['Hula', 6], ['Valse', 6], ['Marche', 4]] },
+  { nom: 'Intermédiaire', ry: [['Slow rock', 6], ['Reggae', 6], ['Swing (provisoire)', 3], ['Marche', 2], ['Kaïna', 4]] },
+  { nom: 'Confirmé', ry: [['Boléro', 4], ['Hula', 4], ['Valse', 4], ['Marche', 4], ['Slow rock', 4], ['Reggae', 4], ['Kaïna', 6], ['Tāmure', 3], ['ʻŪte', 3], ['Pātaʻutaʻu', 3]] }
+];
+let _starterOuverts = {};
+function _starterLire() {
+  try { const l = JSON.parse(localStorage.getItem('mfhi5_starter_chants') || '[]') || [], o = {}; (Array.isArray(l) ? l : []).forEach(e => { if (e && e.k && e.id) o[e.k] = String(e.id); }); return o; } catch (e) { return {}; }
+}
+function _starterEcrire(o) {
+  const list = Object.keys(o).filter(k => o[k]).map(k => ({ k: k, id: String(o[k]) }));
+  localStorage.setItem('mfhi5_starter_chants', JSON.stringify(list));
+  if (window.saveConfigFirestore) window.saveConfigFirestore('starter_chants', { list: list }).then(ok => { if (ok) toast('✅ Chants Starter enregistrés pour tous les élèves'); });
+}
+function _starterNormR(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯʻ‘’']/g, '').replace(/\(.*?\)/g, '').trim(); }
+function _starterFamille(r) { const n = _starterNormR(r); return n.indexOf('swing') === 0 ? ['swing', 'bossa', 'bossa nova', 'zouk love', 'zouk', 'slow'] : [n]; }
+function _starterChansons() { return (S.get('chansons') || []).filter(c => c && c.id != null); }
+function renderChantsStarterAdmin() {
+  const box = document.getElementById('starter-chants-admin'); if (!box) return;
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const q = x => String(x).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const sauve = _starterLire(), chansons = _starterChansons();
+  const titre = id => { const c = chansons.find(x => String(x.id) === String(id)); return c ? c.titre : null; };
+  let h = '';
+  STARTER_NIVEAUX.forEach(N => {
+    h += '<div style="font-size:13px;font-weight:700;color:var(--orL);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">' + esc(N.nom) + '</div>';
+    N.ry.forEach(r => {
+      const k0 = N.nom + '|' + r[0], ouvert = !!_starterOuverts[k0];
+      let pris = 0; for (let n = 1; n <= r[1]; n++) if (sauve[k0 + '|' + n] && titre(sauve[k0 + '|' + n])) pris++;
+      h += '<div style="background:var(--card2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;">'
+        + '<div onclick="_starterOuverts[\'' + q(k0) + '\']=!_starterOuverts[\'' + q(k0) + '\'];renderChantsStarterAdmin()" style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;">'
+        + '<span style="flex:1;font-weight:700;">🎶 ' + esc(r[0]) + '</span><span style="font-size:12px;font-weight:700;color:' + (pris >= r[1] ? '#4caf50' : 'var(--orL)') + ';">' + pris + '/' + r[1] + '</span><span style="color:var(--muted);">' + (ouvert ? '⌃' : '⌄') + '</span></div>';
+      if (ouvert) {
+        for (let n = 1; n <= r[1]; n++) {
+          const cle = k0 + '|' + n, id = sauve[cle], t = id ? titre(id) : null;
+          h += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--border);font-size:13px;">'
+            + '<span style="color:var(--muted);min-width:62px;">Chant ' + n + '</span>'
+            + (t ? '<span style="flex:1;">' + esc(t) + '</span>' : '<span style="flex:1;color:var(--muted);font-style:italic;">' + (id ? 'chant introuvable' : 'vide (élève : « bientôt »)') + '</span>')
+            + '<button class="btn-sm" onclick="starterChoisirChant(\'' + q(cle) + '\')">' + (t ? 'Changer' : '+ Choisir') + '</button>'
+            + (id ? '<button class="btn-sm" onclick="starterRetirerChant(\'' + q(cle) + '\')">✕</button>' : '')
+            + '</div>';
+        }
+      }
+      h += '</div>';
+    });
+  });
+  box.innerHTML = h;
+}
+function starterRetirerChant(cle) { const o = _starterLire(); delete o[cle]; _starterEcrire(o); renderChantsStarterAdmin(); }
+function starterChoisirChant(cle) {
+  const rythme = String(cle).split('|')[1], fam = _starterFamille(rythme);
+  let tous = false;
+  const ferme = () => { const o = document.getElementById('starter-pick'); if (o) o.remove(); };
+  ferme();
+  const o = document.createElement('div'); o.id = 'starter-pick';
+  o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;flex-direction:column;padding:16px;';
+  o.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:10px;"><input id="starter-pick-q" type="text" placeholder="Rechercher un chant…" style="flex:1;padding:10px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);border-radius:4px;"><button class="btn-sm" id="starter-pick-x">✕ Fermer</button></div><div id="starter-pick-liste" style="flex:1;overflow:auto;"></div>';
+  document.body.appendChild(o);
+  const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const maj = () => {
+    const qv = String(document.getElementById('starter-pick-q').value || '').toLowerCase();
+    const base = _starterChansons();
+    const duRythme = base.filter(c => fam.indexOf(_starterNormR(c.rythme || c.type)) >= 0);
+    const src = (tous || !duRythme.length) ? base : duRythme;
+    const l = src.filter(c => !qv || String(c.titre || '').toLowerCase().indexOf(qv) >= 0).sort((x, y) => String(x.titre || '').localeCompare(String(y.titre || ''), 'fr'));
+    const entete = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--muted);"><span style="flex:1;">' + (src === base ? 'Tous les chants de la bibliothèque' + (duRythme.length ? '' : ' (aucun chant « ' + esc(rythme) + ' » pour l’instant)') : 'Chants « ' + esc(rythme) + ' »') + '</span>'
+      + (duRythme.length ? '<button class="btn-sm" id="starter-pick-tous">' + (tous ? 'Seulement « ' + esc(rythme) + ' »' : 'Voir tous les chants') + '</button>' : '') + '</div>';
+    const cont = document.getElementById('starter-pick-liste');
+    cont.innerHTML = entete + (l.length ? l.map(c => '<div class="starter-pick-item" data-id="' + esc(c.id) + '" style="padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:4px;margin-bottom:6px;cursor:pointer;">' + esc(c.titre || '(sans titre)') + '<span style="color:var(--muted);font-size:11px;"> · ' + esc(c.rythme || c.type || '') + '</span></div>').join('') : '<p style="color:var(--muted);padding:10px;">Aucun chant trouvé.</p>');
+    const bt = document.getElementById('starter-pick-tous'); if (bt) bt.onclick = () => { tous = !tous; maj(); };
+    cont.querySelectorAll('.starter-pick-item').forEach(el => el.onclick = () => { const s2 = _starterLire(); s2[cle] = el.getAttribute('data-id'); _starterEcrire(s2); ferme(); renderChantsStarterAdmin(); });
+  };
+  document.getElementById('starter-pick-q').oninput = maj;
+  document.getElementById('starter-pick-x').onclick = ferme;
+  maj();
+}
 function goStab(prefix,sub,btn){
   const container=btn.closest('.spage,.section');
   if(!container)return;
@@ -16992,6 +17078,8 @@ window.saveNotifFirestore=async function(notif){
         const key = d.id;
         if (clesListe.includes(key) && Array.isArray(data.list)) {
           S.set(key, data.list);
+        } else if (key === 'starter_chants' && Array.isArray(data.list)) {
+          localStorage.setItem('mfhi5_starter_chants', JSON.stringify(data.list));
         } else if (key === 'accords_custom' && data.data) {
           localStorage.setItem('mfhi5_accords_custom', JSON.stringify(accordsDepuisFirestore(data.data)));
         } else if (key === 'params' && data.impression_2pages !== undefined) {
