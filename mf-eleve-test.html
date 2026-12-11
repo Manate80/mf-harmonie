@@ -9062,7 +9062,40 @@ body{padding-top:34px;}
     { t:'Étape 2 · Trois accords', ex:[['C, F, G7',['C','F','G7']],['C, Am, G7',['C','Am','G7']],['Am, F, G7',['Am','F','G7']]] },
     { t:'Étape 3 · Quatre accords', ex:[['C, Am, F, G7',['C','Am','F','G7']]] }
   ];
-  var EXOS = []; ETAPES.forEach(function(e){ e.ex.forEach(function(x){ EXOS.push({ t:x[0], ch:x[1] }); }); });
+  var EXOS = []; ETAPES.forEach(function(e, n){ e.ex.forEach(function(x, j){ EXOS.push({ t:x[0], ch:x[1], cle:'p' + n + '-' + j, etape:n }); }); });
+  // ── Déblocage : une étape s'ouvre quand tous les exercices de l'étape d'avant sont réussis.
+  //    Réussi = validé par l'élève (« J'ai réussi », après 2 minutes de jeu) ou coché par le prof dans la fiche élève (admin).
+  //    Enregistré dans la fiche de l'élève : starterReussis = { 'p0-0': true, … } (false = rebloqué par le prof). ──
+  var JEU_MIN = 120;   // secondes de jeu avec « Lancer » avant de pouvoir valider
+  function reussis(){
+    var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_starter_reussis') || '{}') || {}; } catch(e){}
+    try { if (eleveActif && eleveActif.starterReussis) o = Object.assign({}, o, eleveActif.starterReussis); } catch(e){}
+    return o;
+  }
+  function estReussi(cle){ return reussis()[cle] === true; }
+  function etapeOuverte(n){ if (n <= 0) return true; return EXOS.filter(function(x){ return x.etape === n - 1; }).every(function(x){ return estReussi(x.cle); }); }
+  window.mfShReussi = function(i){
+    var x = EXOS[i]; if (!x) return;
+    var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_starter_reussis') || '{}') || {}; } catch(e){}
+    o[x.cle] = true; try { localStorage.setItem('mf_test_starter_reussis', JSON.stringify(o)); } catch(e){}
+    try {
+      if (eleveActif) {
+        eleveActif.starterReussis = Object.assign({}, eleveActif.starterReussis || {}); eleveActif.starterReussis[x.cle] = true;
+        var fn = eleveActif.typeInscription === 'en-ligne' ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
+        var patch = {}; patch['starterReussis'] = eleveActif.starterReussis;
+        if (fn && eleveActif.identifiant) { try { _signalerEcritureLocale(); } catch(e){} fn(eleveActif.identifiant, patch).catch(function(){ toast('⚠ Échec de la sauvegarde'); }); }
+      }
+    } catch(e){}
+    stopMetro(); toast('✅ Bravo ! Exercice réussi'); rafraichir();
+  };
+  function majValider(){
+    var el = document.getElementById('pl-valider'), x = EXOS[S.exo]; if (!el || !x) return;
+    if (estReussi(x.cle)) { el.innerHTML = '<div style="text-align:center;color:#4caf50;font-weight:700;margin-top:10px;">✅ Exercice réussi</div>'; return; }
+    var joue = Math.floor((S.joue && S.joue[x.cle]) || 0);
+    el.innerHTML = joue >= JEU_MIN
+      ? '<button class="sh-btn" style="width:100%;margin-top:10px;border-color:#4caf50;color:#4caf50;" onclick="mfShReussi(' + S.exo + ')">✅ J’ai réussi</button>'
+      : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px;">Joue encore ' + Math.ceil((JEU_MIN - joue) / 60 * 10) / 10 + ' min avec « Lancer » pour pouvoir valider.</div>';
+  }
   var PL = { on:false, k:0, t0:0, timer:null, cle:'' };
   function plRate(){ return S.plRate || 8; }
   function plBpm(){ return S.plBpm || 60; }
@@ -9225,6 +9258,7 @@ body{padding-top:34px;}
     clic(bim === 0);
     if (S.plSon !== false) strum(ch[idx], 25, 0.9);
     if (st) { st.innerHTML = plStageHtml(x, idx, ghost); PL.cle = 'b'; }
+    S.joue = S.joue || {}; S.joue[x.cle] = (S.joue[x.cle] || 0) + 60 / plBpm(); if (bim === 0) majValider();
     plArrows(bim);
     plInfo(ch[idx] + ' · temps ' + (bim + 1) + (rate > 4 ? ' · mesure ' + (Math.floor((k % rate) / 4) + 1) + '/' + (rate / 4) : ''));
   }
@@ -9250,8 +9284,8 @@ body{padding-top:34px;}
     try { var c = getAudioCtx(); if (c && c.state === 'suspended') c.resume(); } catch(e){}
     PL.on = true; PL.k = -3; PL.cle = ''; PL.t0 = 0; plBtn(true); plTick();
   };
-  function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); }
-  window.mfShExo = function(i){ stopMetro(); S.exo = (S.exo === i) ? null : i; rafraichir(); };
+  function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); try { majValider(); } catch(e){} }
+  window.mfShExo = function(i){ stopMetro(); var x = EXOS[i]; if (x && !etapeOuverte(x.etape)) return; S.exo = (S.exo === i) ? null : i; rafraichir(); };
   window.mfShRate = function(n){ stopMetro(); S.plRate = n; rafraichir(); };
   window.mfShBpm = function(d){ stopMetro(); S.plBpm = Math.max(40, Math.min(120, plBpm() + d)); rafraichir(); };
   window.mfShVue = function(v){ stopMetro(); try { choisirVueUkuleleEleve(v); } catch(e){} rafraichir(); rxRefreshSong(); };
@@ -9268,7 +9302,7 @@ body{padding-top:34px;}
       + '<div id="pl-stage">' + plStageHtml(x, 0, 0) + '</div>'
       + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + [0, 1, 2, 3].map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (i + 1) + '</div></div>'; }).join('') + '</div>'
       + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
-      + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button></div>';
+      + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button><div id="pl-valider"></div></div>';
   }
 
   // ── Exercice accords + rythme : Intermédiaire, Confirmé et onglet « Exercice » de chaque chant.
@@ -9510,8 +9544,9 @@ body{padding-top:34px;}
     var i = 0;
     return ETAPES.map(function(e, n){
       return '<div class="sh-sec" style="margin-top:12px;">' + esc(e.t) + '</div>' + e.ex.map(function(x){
-        var idx = i++, o = S.exo === idx;
-        return '<div class="ap-bloc" onclick="mfShExo(' + idx + ')"><div class="ap-i">🎯</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1].join(' → ')) + ' · lecteur animé</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
+        var idx = i++, o = S.exo === idx, ouv = etapeOuverte(n), ok = estReussi(EXOS[idx].cle);
+        if (!ouv) return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">Réussis d’abord l’étape d’avant</div></div></div>';
+        return '<div class="ap-bloc" onclick="mfShExo(' + idx + ')"><div class="ap-i">' + (ok ? '✅' : '🎯') + '</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1].join(' → ')) + ' · lecteur animé</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
           + (o ? plPanel(EXOS[idx]) : '');
       }).join('') + (n === ETAPES.length - 1 ? '<div class="sh-note" style="margin-top:10px;">Quand tu enchaînes les 4 accords sans t’arrêter, tu es prêt pour les premiers chants du Débutant.</div>' : '');
     }).join('');

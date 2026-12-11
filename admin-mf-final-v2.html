@@ -6201,6 +6201,7 @@ Date : ________________________</div>
     </div>
     <div id="mel-parcours" class="mpanel">
       <div id="mel-prog-suivi"></div>
+      <div id="mel-starter-exos" style="margin-top:12px;"></div>
       <div class="card-title" style="margin-top:18px;">Étapes libres</div>
       <div class="fg"><label>Nouvelle étape</label><input id="parc-txt" placeholder="Ex: Maîtrise accord Do…"></div>
       <button class="btn" onclick="addParcours()">✚ Ajouter</button>
@@ -7255,6 +7256,36 @@ function renderEleves(){
   const larch=document.getElementById('list-archives');if(larch)larch.innerHTML=archives.length?archives.map(el=>'<div class="el-card" style="opacity:.5;"><div style="display:flex;align-items:center;padding:13px;gap:11px;"><div class="avatar gris">'+ini(el.nom)+'</div><div class="el-info"><div class="el-nom" style="color:var(--muted);">'+el.nom+'</div><div class="el-meta"><span class="badge b-gris">Archivé</span> '+(el.motif||'')+'</div></div><button class="btn-sm" onclick="reinscrire('+el.id+')">↺</button><button class="btn-sm danger" onclick="supprimerDefinitivement('+el.id+',\'eleves\')" title="Supprimer définitivement">🗑</button></div></div>').join(''):'<p style="color:var(--muted);text-align:center;padding:20px;font-style:italic;">Aucun archivé.</p>';
   // (c-eleve supprimé — agenda privé utilise c-label en saisie libre)
 }
+// ══ Starter, Premiers pas : exercices réussis (l'élève valide lui-même ; le prof peut cocher ou décocher ici) ══
+// Mêmes exercices et mêmes clés que ETAPES dans mf-eleve-test.html ('p' + étape + '-' + n°). false = rebloqué.
+const STARTER_EXOS = [
+  { t: 'Étape 1 · Deux accords', ex: ['C ↔ G7', 'C ↔ F', 'F ↔ G7', 'C ↔ Am'] },
+  { t: 'Étape 2 · Trois accords', ex: ['C, F, G7', 'C, Am, G7', 'Am, F, G7'] },
+  { t: 'Étape 3 · Quatre accords', ex: ['C, Am, F, G7'] }
+];
+function renderStarterExosEl(el) {
+  const box = document.getElementById('mel-starter-exos'); if (!box || !el) return;
+  const r = el.starterReussis || {};
+  let h = '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">🎯 Starter · Premiers pas (exercices réussis)</div>'
+    + '<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">L’élève valide lui-même après 2 minutes de jeu. Coche pour débloquer, décoche pour rebloquer. Une étape s’ouvre quand toute l’étape d’avant est cochée.</p>';
+  STARTER_EXOS.forEach((e, n) => {
+    h += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px;">' + e.t + '</div>';
+    e.ex.forEach((nom, j) => {
+      const cle = 'p' + n + '-' + j;
+      h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox"' + (r[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle + '\',this.checked)">' + nom + '</label>';
+    });
+  });
+  box.innerHTML = h;
+}
+function starterExoCocher(id, cle, on) {
+  const l = S.get('eleves') || [], i = l.findIndex(e => String(e.id) === String(id));
+  if (i < 0) { toast('⚠ Élève introuvable'); return; }
+  l[i].starterReussis = Object.assign({}, l[i].starterReussis || {}); l[i].starterReussis[cle] = !!on;
+  S.set('eleves', l);
+  const fn = l[i].typeInscription === 'en-ligne' ? window.saveAbonneFirestore : window.saveEleveFirestore;
+  if (fn && l[i].identifiant) fn(l[i].identifiant, { starterReussis: l[i].starterReussis });
+  toast(on ? '✅ Exercice débloqué pour ' + (l[i].nom || 'l’élève') : '🔒 Exercice rebloqué pour ' + (l[i].nom || 'l’élève'));
+}
 function openEleve(id){
   elActif=id;const el=S.get('eleves').find(e=>e.id===id);if(!el)return;
   document.getElementById('mel-title').textContent='✏️ '+el.nom;
@@ -7283,6 +7314,7 @@ function openEleve(id){
   try{mfAccesReel(el);}catch(e){}
   mfProgMount('mel-prog-suivi',el.id,'edit',el);
   renderParcours(el);renderChansonsEl(el);renderNotes(el);renderCoursEl(el);
+  try{renderStarterExosEl(el);}catch(e){console.warn('renderStarterExosEl',e);}
   document.querySelectorAll('#modal-el .mpanel').forEach(p=>p.classList.remove('on'));
   document.querySelectorAll('#modal-el .mtab').forEach(b=>b.classList.remove('on'));
   document.getElementById('mel-infos').classList.add('on');
