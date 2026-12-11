@@ -8831,8 +8831,9 @@ body{padding-top:34px;}
 </script>
 <!-- ═══ VERSION TEST : Starter Ukulélé (nouvelle page) — ajout seulement, rien de l'existant n'est modifié ═══ -->
 <style>
-.sh-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border);background:var(--card2);margin:-16px -16px 14px;position:sticky;top:0;z-index:5;}
-.sh-tabs button{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:12px 4px;min-height:44px;cursor:pointer;font-family:inherit;text-align:center;}
+.sh-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-bottom:1px solid var(--border);background:var(--card2);margin:-16px -16px 14px;position:sticky;top:0;z-index:5;}
+.sh-tabs button{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:10px 12px;min-height:44px;cursor:pointer;font-family:inherit;text-align:center;flex:none;white-space:nowrap;}
+.sh-tabs::-webkit-scrollbar{display:none;}
 .sh-tabs button.on{color:var(--orL);border-bottom-color:var(--or);}
 .sh-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
 .sh-tag{background:rgba(201,146,42,.15);border:1px solid rgba(201,146,42,.4);color:var(--orL);font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;}
@@ -9047,7 +9048,8 @@ body{padding-top:34px;}
   }
   function onglets(){
     var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
-    return '<div class="sh-tabs">' + T.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
+    return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
+      return '<button class="' + (actif ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
   // ── Exercices de Premiers pas : 3 étapes (2, 3 puis 4 accords). On touche un exercice : lecteur animé
   //    (métronome, flèches ↓ sur 1-2-3-4, ukulélé virtuel qui change d'accord tous les 2 temps / 1 mesure / 2 mesures) ──
@@ -9180,7 +9182,11 @@ body{padding-top:34px;}
   // dans la dernière mesure avant le changement (opacité = ghost, entre 0.3 et 0.85)
   function plStageHtml(x, idx, ghost){
     var cur = x.ch[idx], nxt = x.ch[(idx + 1) % x.ch.length];
-    var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 60, z = Math.max(0.6, Math.min(1, avail / 350));
+    // Largeur réelle du cadre (sinon celle de la page moins les marges des cartes) : le dessin entier (main, noms des doigts,
+    // cordes à vide) fait environ 400 px ; on le réduit pour qu'il tienne en entier, sans rien couper à gauche ni à droite.
+    var stEl = document.getElementById('pl-stage');
+    var avail = (stEl && stEl.clientWidth) ? stEl.clientWidth : ((pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 92);
+    var z = Math.max(0.45, Math.min(1, avail / 400));
     var info = (ghost && nxt !== cur) ? { chord: nxt, opacite: ghost } : null;
     var vue = (eleveActif && eleveActif.vueUkulele) || 'droitier', mainV = vue.indexOf('gaucher') === 0 ? 'gaucher' : 'droitier', miroirV = vue.indexOf('miroir') !== -1;
     return '<div style="text-align:center;font-size:13px;margin:8px 0 2px;color:' + (ghost ? 'var(--orL)' : 'var(--muted)') + ';font-weight:' + (ghost ? 700 : 400) + ';">' + (ghost ? 'Prépare-toi : ' : 'Ensuite : ') + esc(nxt) + '</div>'
