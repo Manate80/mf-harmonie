@@ -6303,6 +6303,7 @@ Date : ________________________</div>
       </div>
       <div class="fg"><label>Pays / Commune</label><input id="abo-pays" readonly style="opacity:.7;"></div>
       <div class="fg"><label>Date d'inscription</label><input id="abo-date" readonly style="opacity:.7;"></div>
+      <div id="abo-starter-exos" style="margin:12px 0;"></div>
       <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;">
         <button class="btn-grn" id="abo-btn-confirmer" onclick="confirmerAbo()">✅ Confirmer inscription</button>
         <button class="btn-red" id="abo-btn-desactiver" onclick="desactiverAbo()">🚫 Désactiver</button>
@@ -7263,8 +7264,9 @@ const STARTER_EXOS = [
   { t: 'Étape 2 · Trois accords', ex: ['C, F, G7', 'C, Am, G7', 'Am, F, G7'] },
   { t: 'Étape 3 · Quatre accords', ex: ['C, Am, F, G7'] }
 ];
-function renderStarterExosEl(el) {
-  const box = document.getElementById('mel-starter-exos'); if (!box || !el) return;
+function renderStarterExosEl(el, boxId, col) {
+  col = col || 'eleves';
+  const box = document.getElementById(boxId || 'mel-starter-exos'); if (!box || !el) return;
   const r = el.starterReussis || {};
   let h = '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">🎯 Starter · Premiers pas (exercices réussis)</div>'
     + '<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">L’élève valide lui-même après 2 minutes de jeu. Coche pour débloquer, décoche pour rebloquer. Une étape s’ouvre quand toute l’étape d’avant est cochée.</p>';
@@ -7272,17 +7274,18 @@ function renderStarterExosEl(el) {
     h += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px;">' + e.t + '</div>';
     e.ex.forEach((nom, j) => {
       const cle = 'p' + n + '-' + j;
-      h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox"' + (r[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle + '\',this.checked)">' + nom + '</label>';
+      h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox"' + (r[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + col + '\',\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle + '\',this.checked)">' + nom + '</label>';
     });
   });
   box.innerHTML = h;
 }
-function starterExoCocher(id, cle, on) {
-  const l = S.get('eleves') || [], i = l.findIndex(e => String(e.id) === String(id));
+// col = 'eleves' (élèves physiques, fiche Élèves) ou 'abonnes' (abonnés en ligne, fiche Abonné)
+function starterExoCocher(col, id, cle, on) {
+  const l = S.get(col) || [], i = l.findIndex(e => String(e.id) === String(id));
   if (i < 0) { toast('⚠ Élève introuvable'); return; }
   l[i].starterReussis = Object.assign({}, l[i].starterReussis || {}); l[i].starterReussis[cle] = !!on;
-  S.set('eleves', l);
-  const fn = l[i].typeInscription === 'en-ligne' ? window.saveAbonneFirestore : window.saveEleveFirestore;
+  S.set(col, l);
+  const fn = (col === 'abonnes' || l[i].typeInscription === 'en-ligne') ? window.saveAbonneFirestore : window.saveEleveFirestore;
   if (fn && l[i].identifiant) fn(l[i].identifiant, { starterReussis: l[i].starterReussis });
   toast(on ? '✅ Exercice débloqué pour ' + (l[i].nom || 'l’élève') : '🔒 Exercice rebloqué pour ' + (l[i].nom || 'l’élève'));
 }
@@ -7679,6 +7682,7 @@ function ouvrirAbonne(id){
   const btnDesactiver=document.getElementById('abo-btn-desactiver');
   if(a.statut==='actif'){btnConfirmer.style.display='none';btnDesactiver.style.display='inline-block';}
   else{btnConfirmer.style.display='inline-block';btnDesactiver.style.display='none';}
+  try{renderStarterExosEl(a,'abo-starter-exos','abonnes');}catch(e){console.warn('renderStarterExosEl abonné',e);}
   document.getElementById('modal-abo').classList.add('on');
 }
 function confirmerAbo(){
