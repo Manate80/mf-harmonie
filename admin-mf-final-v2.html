@@ -4995,14 +4995,6 @@ window.ocSupprimerHistorique = function(idx){
   ocRenderHistoFactures();
   ocToast('🗑 Facture supprimée de l’historique');
 };
-window.ocTelechargerHistorique = function(idx){
-  const entry = OS.get('factHisto', [])[idx];
-  if(entry && !entry.ctx && entry.urlPdf){ window.open(entry.urlPdf,'_blank'); return; }
-  if(!entry || !entry.ctx){ ocToast('⚠ Données de cette facture indisponibles'); return; }
-  const doc = ocConstruirePDF(entry.ctx);
-  const nomFichier = ocNomFichierFacture(entry.numero, entry.anneeNum, entry.ctx.statutPaye, entry.nom);
-  doc.save(nomFichier);
-};
 window.ocEnregistrerHistorique = function(idx){
   const entry = OS.get('factHisto', [])[idx];
   if(!entry || !entry.ctx){ ocToast('⚠ Données de cette facture indisponibles'); return; }
@@ -5077,7 +5069,7 @@ function ocRenderArchives(){
   const badge = (txt,coul)=>`<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:${coul};color:#000;font-weight:700">${txt}</span>`;
   wrap.innerHTML = annees.map(an=>{
     const clesAn = cles.filter(c=>c.startsWith(an+'-'));
-    const toutes = histo.filter(f=>ocMoisCle(f).startsWith(an+'-') && !f.annulee);
+    const toutes = histo.filter(f=>ocMoisCle(f).startsWith(an+'-') && !f.annulee && f.valide);   // brouillons et annulées hors total
     const totalAn = toutes.reduce((s,f)=>s+(Number(f.montant)||0),0);
     const moisHtml = clesAn.map(cle=>{
       const g = parMois[cle];
@@ -5085,7 +5077,7 @@ function ocRenderArchives(){
       const as = g.a.map(i=>({j:journal[i],i}));
       const nbBrouillon = fs.filter(x=>!x.f.valide && !x.f.annulee).length + as.filter(x=>!x.j.valide).length;
       const nbValide = fs.filter(x=>x.f.valide && !x.f.annulee).length;
-      const totalMois = fs.filter(x=>!x.f.annulee).reduce((s,x)=>s+(Number(x.f.montant)||0),0);
+      const totalMois = fs.filter(x=>!x.f.annulee && x.f.valide).reduce((s,x)=>s+(Number(x.f.montant)||0),0);
       const lignesF = fs.map(({f,i})=>{
         const etat = f.annulee ? badge('Annulée','#e74c3c') : (f.valide ? badge('Enregistrée','#2ecc71') : '');
         const actions = f.annulee ? '' : (f.valide
@@ -5108,11 +5100,11 @@ function ocRenderArchives(){
       return `
       <details class="oc-card" style="background:var(--card3,#222);margin-bottom:8px">
         <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;list-style:none;gap:6px;flex-wrap:wrap">
-          <span><b>${ocLibelleMois(cle)}</b> <span class="oc-note" style="display:inline">(${fs.length} facture(s) · ${as.length} absence(s))</span></span>
+          <span><b>${ocLibelleMois(cle)}</b> <span class="oc-note" style="display:inline">(${fs.filter(x=>!x.f.annulee).length} facture(s)${fs.some(x=>x.f.annulee) ? ' + ' + fs.filter(x=>x.f.annulee).length + ' annulée(s)' : ''} · ${as.length} absence(s))</span></span>
           <span class="oc-mono oc-vert">${ocFmt(totalMois)} F</span>
         </summary>
         <div style="margin-top:10px">
-          <div class="oc-note" style="margin-bottom:8px">✅ Toutes les factures sont enregistrées automatiquement.</div>
+          <div class="oc-note" style="margin-bottom:8px">${nbBrouillon ? '⚠ ' + nbBrouillon + ' brouillon(s) pas encore validé(s) : ils ne comptent pas dans le total.' : '✅ Toutes les factures sont enregistrées.'}</div>
           <button class="oc-btn oc-btn-sm" style="width:auto;margin-bottom:8px" onclick="ocTelechargerArchiveMois('${cle}')">📦 ZIP du mois</button>
           ${lignesF ? '<div class="oc-note" style="margin-top:6px"><b>Factures</b></div>'+lignesF : ''}
           ${lignesA ? '<div class="oc-note" style="margin-top:8px"><b>Absences</b></div>'+lignesA : ''}
@@ -5146,18 +5138,18 @@ window.ocSyncArchivesFirebase = async function(manuel){
   for(const x of r.items){
     if(x.type === 'absence' && absErreur(x.nomClient, x.date) && window.supprimerFactureFirebase && x.id){ await window.supprimerFactureFirebase(x.id, ''); x.purge = true; }
   }
-  // Purge complète (novembre 2026 et après) : anciens élèves + Guillaume Pouyaud (remplacé par Damien)
-  const aPurger = (nom, cle)=> String(cle||'') >= '2026-11' && (ocEstObsolete(nom) || /pouyaud/.test(ocNorm(nom)));
+  // Factures de novembre et décembre 2026 émises par erreur (anciens élèves + Guillaume Pouyaud, remplacé par Damien) :
+  // jamais supprimées, seulement marquées « Annulée » (ici et sur Firebase). Limité à ces deux mois : une vraie facture
+  // de ces personnes après décembre 2026 n'est pas touchée.
+  const aPurger = (nom, cle)=> (String(cle||'') === '2026-11' || String(cle||'') === '2026-12') && (ocEstObsolete(nom) || /pouyaud/.test(ocNorm(nom)));
   let histo = OS.get('factHisto', []);
-  const avant = histo.length;
-  histo = histo.filter(f=>!aPurger(f.nom, f.moisKey || ((f.ctx && f.ctx.annee) ? f.ctx.annee + '-' + f.ctx.mois : '')));
-  let purgees = avant - histo.length;
+  let purgees = 0;
+  histo.forEach(f=>{ if(!f.annulee && aPurger(f.nom, f.moisKey || ((f.ctx && f.ctx.annee) ? f.ctx.annee + '-' + f.ctx.mois : ''))){ f.annulee = true; f.annuleeAuto = true; purgees++; } });
   if(purgees) OS.set('factHisto', histo);
-  const idsLocaux = new Set(histo.map(f=>ocIdFacture(f)));
   for(const x of r.items){
-    if(x.type === 'facture' && aPurger(x.nomClient, x.moisKey)){
-      x.purge = true;
-      if(window.supprimerFactureFirebase && x.id){ const ok = await window.supprimerFactureFirebase(x.id, x.chemin, idsLocaux.has(x.id)); if(ok) x.supprimee = true; }
+    if(x.type === 'facture' && !x.annulee && aPurger(x.nomClient, x.moisKey)){
+      x.annulee = true;
+      if(window.majFactureFirebase && x.id){ try{ await window.majFactureFirebase(x.id, { annulee:true }); }catch(e){} }
     }
   }
   const index = {}; histo.forEach((f,i)=>{ index[String(f.anneeNum) + '|' + String(f.numero)] = i; });
@@ -5263,24 +5255,6 @@ window.ocValiderMois = async function(cle, auto){
   else ocToast('✅ ' + ok + ' élément(s) enregistré(s) dans Firebase et Archives');
 };
 
-window.ocTelechargerArchiveMois = function(cle){
-  const go = ()=>{
-    const histo = OS.get('factHisto', []).filter(f=>ocMoisCle(f)===cle && !f.annulee && f.ctx);
-    if(!histo.length){ ocToast('⚠ Aucune facture téléchargeable pour ' + ocLibelleMois(cle)); return; }
-    const zip = new JSZip();
-    histo.forEach(entry=>{
-      const doc = ocConstruirePDF(entry.ctx);
-      zip.file(ocNomFichierFacture(entry.numero, entry.anneeNum, entry.ctx.statutPaye, entry.nom), doc.output('blob'));
-    });
-    zip.generateAsync({type:'blob'}).then(blob=>{
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = 'MF-Harmonie_Factures_' + cle + '.zip'; a.click();
-      ocToast('✅ ZIP ' + ocLibelleMois(cle) + ' téléchargé (' + histo.length + ')');
-    });
-  };
-  if(window.JSZip) go();
-  else { const sc = document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload=go; document.head.appendChild(sc); }
-};
 
 /* ══ IMPORT d'anciennes factures PDF dans un mois d'archive (déjà validées) ══ */
 window.OC_IMPORT = [];
@@ -5447,34 +5421,6 @@ window.ocImportLancer = async function(){
   else ocToast('✅ ' + nouveaux.length + ' facture(s) importée(s) dans l’archive');
 };
 
-window.ocTelechargerArchiveAnnee = function(annee){
-  if(window.JSZip){ ocExporterZipAnnee(annee); }
-  else {
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-    s.onload = ()=>ocExporterZipAnnee(annee);
-    document.head.appendChild(s);
-  }
-};
-function ocExporterZipAnnee(annee){
-  const histo = OS.get('factHisto', []).filter(f=>String(f.anneeNum)===String(annee) && !f.annulee);
-  if(!histo.length){ ocToast('⚠ Aucune facture pour ' + annee); return; }
-  ocToast('📦 Préparation du ZIP ' + annee + '… (' + histo.length + ' facture(s))');
-  const zip = new JSZip();
-  histo.forEach(entry=>{
-    if(!entry.ctx) return;
-    const doc = ocConstruirePDF(entry.ctx);
-    const nomFichier = ocNomFichierFacture(entry.numero, entry.anneeNum, entry.ctx.statutPaye, entry.nom);
-    zip.file(nomFichier, doc.output('blob'));
-  });
-  zip.generateAsync({type:'blob'}).then(blob=>{
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'MF-Harmonie_Factures_' + annee + '.zip';
-    a.click();
-    ocToast('✅ ZIP ' + annee + ' téléchargé (' + histo.length + ' facture(s))');
-  });
-}
 
 /* ══ V18 — Archives : ouvrir / télécharger / ZIP complet / e-mail, bandeau du 28 ══ */
 async function ocBlobFacture(entry){
