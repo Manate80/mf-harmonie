@@ -42,7 +42,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
   // Voix (parenthèses bleues…) : seulement si la ligne de paroles correspondante en a (sinon une parenthèse d'explication resterait bleue à tort)
   // Ligne de traduction entièrement entre ( ), { } ou * * = ligne de voix : toujours en couleur, même si le nombre de lignes diffère
-  const ligneVoix = t => /^\s*(\(.*\)|\{.*\}|\*.*\*)\s*[.,;!?…]*\s*$/.test(String(t || ''));
+  const ligneVoix = t => /^\s*([\"“].*[\"”]|\{.*\}|\*.*\*)\s*[.,;!?…]*\s*$/.test(String(t || ''));
   const txtT = l => ((l.voix || (opts.tradComplete && ligneVoix(l.t))) && typeof _mfTradVoixHtml === 'function') ? _mfTradVoixHtml(l.t) : esc(l.t);
   const colL = l => l.json ? l.col : (_couleurPalettePrint(l.col) || '#000');
   const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + txtT(l) + '</div>'; }).join('') + '</div>'; };
@@ -788,14 +788,14 @@ function _mfColorerSelonParoles(trad, ch) {
   const par = (typeof _mfLignesParoles === 'function') ? _mfLignesParoles(ch) : [];
   if (!par.length || par.length !== trad.length) return false;
   let bloc = 0, prec = null;
-  const FIN = { '(': ')', '{': '}', '*': '*' };
+  const FIN = { '"': '"', '\u201C': '\u201D', '{': '}', '*': '*' };
   const signe = x => { const v = String(x || '').trim(); if (v.length < 3) return ''; const a = v[0]; return (FIN[a] && v[v.length - 1] === FIN[a]) ? a : ''; };
   trad.forEach((l, i) => {
     const s = par[i].sec || ''; if (s !== prec) { bloc++; prec = s; } l.col = _mfCouleurSection(s); l.sec = s + '#' + bloc;
-    // Code couleur des voix : la traduction garde ses parenthèses, en bleu (ou rose / vert) comme la ligne de paroles
-    if (/[({*]/.test(par[i].txt)) {
+    // Code couleur des voix : texte entre guillemets en bleu (ou rose / vert) comme la ligne de paroles
+    if (/["“{*]/.test(par[i].txt)) {
       l.voix = true;
-      const sg = signe(par[i].txt); if (sg && !/[({*]/.test(l.t)) l.t = sg + l.t.trim() + FIN[sg]; // ligne entière chantée par une voix
+      const sg = signe(par[i].txt); if (sg && !/["“{*]/.test(l.t)) l.t = sg + l.t.trim() + FIN[sg]; // ligne entière chantée par une voix
     }
   });
   return true;

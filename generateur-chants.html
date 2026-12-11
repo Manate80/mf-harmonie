@@ -400,20 +400,21 @@ var SECTION_PATTERNS = [
   {re:/\bsolo\b/i, type:'solo'},
   {re:/couplet/i, type:'couplet'}
 ];
-// Couleurs des voix, écrites dans les paroles : (texte) = hommes, {texte} = femmes, *texte* = mixte.
+// Couleurs des voix, écrites dans les paroles : "texte" (guillemets) = hommes ; les parenthèses restent du texte normal ; {texte} = femmes, *texte* = mixte.
 var COULEURS_VOIX = { hommes:'#0FA3F0', femmes:'#E0508F', mixte:'#2FBF4A' };
 function colorerVoix(txt, st){
   var out = '', run = '', runC = null, runN = null;
   function vider(){ if(run){ out += runC ? '<span class="voix voix-'+runN+'" style="color:'+runC+';text-decoration:underline;">'+run+'</span>' : run; run = ''; } }
   for(var i=0;i<txt.length;i++){
     var ch = txt.charAt(i), visible = ch, finApres = false;
-    if(ch==='(' && !st.c){ st.c='hommes'; }
+    if((ch==='"' || ch==='\u201C') && !st.c){ st.c='hommes'; }
+    else if(ch==='"' && st.c==='hommes'){ finApres = true; }
     else if(ch==='{' && !st.c){ st.c='femmes'; visible=''; }
     else if(ch==='*'){ if(st.c==='mixte'){ visible=''; finApres=true; } else if(!st.c){ st.c='mixte'; visible=''; } }
     var c = st.c ? COULEURS_VOIX[st.c] : null;
     if(c !== runC){ vider(); runC = c; runN = st.c; }
     run += visible;
-    if(ch===')' && st.c==='hommes') finApres = true;
+    if(ch==='\u201D' && st.c==='hommes') finApres = true;
     if(ch==='}' && st.c==='femmes'){ run = run.slice(0,-1); finApres = true; }
     if(finApres){ vider(); st.c = null; runC = null; }
   }
@@ -1830,7 +1831,7 @@ function construireTraductionLignesHTML(texte){
       html += '<div style="height:28px;"></div>';
     }
     bloc.paires.forEach(function(p){
-      // Les voix s'appliquent aussi à la traduction : (hommes) bleu souligné, {femmes} rose, *mixte* vert
+      // Les voix s'appliquent aussi à la traduction : "hommes" bleu souligné, {femmes} rose, *mixte* vert
       html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+colorerVoixTrad(p.orig)+'</span><br><span class="a">-> '+colorerVoixTrad(p.trad)+'</span></div>';
     });
   });

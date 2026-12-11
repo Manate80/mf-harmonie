@@ -1748,7 +1748,7 @@ window.startEleveListener = async function(identifiant, collection_name) {
 
 </script>
 
-<script src="mf-impression.js?v=20261211f"></script>
+<script src="mf-impression.js?v=20261211h"></script>
 <script>
 // ══ DONNÉES ══
 // ══ CHANSONS — gardées en mémoire (copie locale du navigateur = bonus, jamais indispensable) ══
@@ -5924,11 +5924,12 @@ function _mfTradVoixHtml(txt) {
   const vider = () => { if (run) { out += runN ? '<span style="color:' + COL[runN] + ';text-decoration:underline;">' + run + '</span>' : run; run = ''; } };
   for (const ch of s) {
     let vis = E[ch] || ch, fin = false;
-    if (ch === '(' && !st) st = 'hommes';
+    if ((ch === '"' || ch === '\u201C') && !st) st = 'hommes';
+    else if (ch === '"' && st === 'hommes') fin = true;
     else if (ch === '{' && !st) { st = 'femmes'; vis = ''; }
     else if (ch === '*') { if (st === 'mixte') { vis = ''; fin = true; } else if (!st) { st = 'mixte'; vis = ''; } }
     if (st !== runN) { vider(); runN = st; }
-    if (ch === ')' && st === 'hommes') fin = true;
+    if (ch === '\u201D' && st === 'hommes') fin = true;
     if (ch === '}' && st === 'femmes') { vis = ''; fin = true; }
     run += (ch === '\u0001') ? '(?)' : vis;
     if (fin) { vider(); st = null; runN = null; }

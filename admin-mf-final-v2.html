@@ -1960,7 +1960,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 
 <!-- jsPDF (CDN) — uniquement utilisé pour le générateur de factures -->
 <!-- ══ MF PROGRESSION — noyau commun (identique dans admin / mf-prof / mf-eleve) ══ -->
-<script src="mf-impression.js?v=20261211f"></script>
+<script src="mf-impression.js?v=20261211h"></script>
 <script>
 /* Montants ± : clavier téléphone sans "−" → champ texte + bouton ± ; lecture tolérante (−, espaces, virgule) */
 window.ocLireMontant=function(v){
@@ -9617,10 +9617,10 @@ function _mfParseLignes(txt) {
 // (dans la ligne tahitienne du JSON ou dans les paroles du chant), sa traduction reçoit le même signe → même couleur que les paroles.
 function _mfTradVoixSuivreParoles(lignes, ch) {
   const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-  const signe = x => { const v = String(x || '').trim(); if (v.length < 3) return ''; if (v[0] === '(' && v[v.length - 1] === ')') return '('; if (v[0] === '{' && v[v.length - 1] === '}') return '{'; if (v[0] === '*' && v[v.length - 1] === '*') return '*'; return ''; };
+  const signe = x => { const v = String(x || '').trim(); if (v.length < 3) return ''; if ((v[0] === '"' && v[v.length - 1] === '"') || (v[0] === '\u201C' && v[v.length - 1] === '\u201D')) return '"'; if (v[0] === '{' && v[v.length - 1] === '}') return '{'; if (v[0] === '*' && v[v.length - 1] === '*') return '*'; return ''; };
   const parParoles = {};
   _mfLignesParoles(ch).forEach(l => { const sg = signe(l.txt); if (sg) parParoles[norm(l.txt)] = sg; });
-  const FIN = { '(': ')', '{': '}', '*': '*' };
+  const FIN = { '"': '"', '{': '}', '*': '*' };
   return (lignes || []).map(l => {
     if (!l || !l.t) return l;
     const sg = signe(l.o) || (l.o ? parParoles[norm(l.o)] : '') || '';
@@ -9818,11 +9818,12 @@ function _mfTradVoixHtml(txt) {
   const vider = () => { if (run) { out += runN ? '<span style="color:' + COL[runN] + ';text-decoration:underline;">' + run + '</span>' : run; run = ''; } };
   for (const ch of s) {
     let vis = E[ch] || ch, fin = false;
-    if (ch === '(' && !st) st = 'hommes';
+    if ((ch === '"' || ch === '\u201C') && !st) st = 'hommes';
+    else if (ch === '"' && st === 'hommes') fin = true;
     else if (ch === '{' && !st) { st = 'femmes'; vis = ''; }
     else if (ch === '*') { if (st === 'mixte') { vis = ''; fin = true; } else if (!st) { st = 'mixte'; vis = ''; } }
     if (st !== runN) { vider(); runN = st; }
-    if (ch === ')' && st === 'hommes') fin = true;
+    if (ch === '\u201D' && st === 'hommes') fin = true;
     if (ch === '}' && st === 'femmes') { vis = ''; fin = true; }
     run += (ch === '\u0001') ? '(?)' : vis;
     if (fin) { vider(); st = null; runN = null; }
