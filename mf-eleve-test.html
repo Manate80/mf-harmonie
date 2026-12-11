@@ -8877,7 +8877,7 @@ body{padding-top:34px;}
 </style>
 <script>
 (function(){
-  var S = { tab:'accueil', niv:'debutant', ouv:{}, bpm:80, mode:'bas', mesure:4, run:false };
+  var S = { tab:'accueil', niv:'debutant', ouv:{}, bpm:60, mode:'bas', mesure:4, run:false };
   // La tonalité choisie à l'Intermédiaire / au Confirmé est retenue sur cet appareil
   try { var _tr = JSON.parse(localStorage.getItem('mf_test_ton') || '{}') || {}; Object.keys(_tr).forEach(function(k){ S['ton_' + k] = _tr[k]; }); } catch(e){}
   var timer = null, tick = 0, actx = null;
@@ -8923,7 +8923,7 @@ body{padding-top:34px;}
       + genPatternCardEleve({ rythme:'Bas, bas, bas', pattern:new Array(n + 1).join('B'), mesure:n, bpm:S.bpm }, 'sh' + n, S.bpm, true);
   }
   function bloc(ico, t, d, act){ return '<div class="ap-bloc" onclick="' + act + '"><div class="ap-i">' + ico + '</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + d + '</div></div><div style="color:var(--muted);font-size:20px;">›</div></div>'; }
-  function diag(nom){ try { var d = getAccordsEleveDict(); if (!d[nom]) return ''; return '<div class="sh-diag">' + genDiagEleve(nom) + '</div>'; } catch(e){ return ''; } }
+  function diag(nom){ try { var d = getAccordsEleveDict(); if (!d[nom]) return ''; return '<div class="sh-diag">' + genDiagEleve(nom).replace(/font-size:9px/g, 'font-size:15px') + '</div>'; } catch(e){ return ''; } }
   function accords(cle){
     return (ACC[cle] || []).map(function(a){
       var k = cle + a[0], o = !!S.ouv[k];
@@ -8932,12 +8932,12 @@ body{padding-top:34px;}
   }
   // Diagrammes affichés directement (sans onglet à ouvrir)
   var D_PAS = ['C','Am','F','G7'], D_NEW = ['Em','Dm','E7','G','A','D'];
-  function accDirect(noms){
+  function accDirect(noms, sansSon){
     // 4 diagrammes par ligne, chacun dans sa petite carte, bien séparés ; réduits pour tenir dans leur colonne
     var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 44;
     var colW = (avail - 3 * 12) / 4;
     var z = Math.max(0.4, Math.min(1, (colW - 10) / 92));
-    return ukeBtns() + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin-bottom:14px;">' + noms.map(function(n){
+    return (sansSon ? '' : ukeBtns()) + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin-bottom:14px;">' + noms.map(function(n){
       var d = diag(n); return d ? '<div onclick="mfShDiagClic(\'' + n.replace(/'/g, "\\'") + '\',event)" style="cursor:pointer;text-align:center;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(201,146,42,.25);border-radius:8px;padding:6px 0 2px;overflow:hidden;"><div style="font-weight:700;color:var(--orL);font-size:13px;">' + esc(n) + '</div><div style="zoom:' + z.toFixed(3) + ';">' + d + '</div></div>' : '';
     }).join('') + '</div>';
   }
@@ -8973,7 +8973,7 @@ body{padding-top:34px;}
     var h = '', tous = D_PAS.concat(D_NEW);
     if (k === 'debutant') {
       h = '<div class="sh-sec">À savoir déjà (vus en Premiers pas)</div>' + accDirect(D_PAS)
-        + '<div class="sh-sec">Nouveau à ce niveau</div>' + accDirect(D_NEW) + NOTE_DIESES;
+        + '<div class="sh-sec">Nouveau à ce niveau</div>' + accDirect(D_NEW, true) + NOTE_DIESES;
     } else if (k === 'intermediaire') {
       h = '<div class="sh-sec">Tes accords : choisis la tonalité</div>' + tonBtns('intermediaire', ['C','D','E','F','G','A','B'], tous) + NOTE_DIESES;
     } else if (k === 'confirme') {
@@ -9587,13 +9587,13 @@ body{padding-top:34px;}
       var P = NIVD.pas;
       h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>' + liste(P.crit)
         + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
-        + '<div class="sh-sec">Exercices</div>' + exosHtml() + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Exemples d’enchaînements, d’autres viendront.</p>'
+        + '<div class="sh-sec">Exercices</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:4px;">Exemples d’enchaînements, d’autres viendront.</p>' + exosHtml()
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
         + '<div class="sh-note">' + esc(P.note) + '</div>';
     } else if (/^niv:/.test(S.tab)) {
       var k2 = S.tab.slice(4), N = NIVD[k2];
       h = '<div class="card-title">' + ICO[k2] + ' ' + N.nom + '</div>'
-        + '<div class="sh-sec">Ce que tu travailles</div>' + liste(N.crit)
+        + '<div class="sh-sec" style="cursor:pointer;" onclick="mfShOuv(\'crit' + k2 + '\')">' + (S.ouv['crit' + k2] ? '▾' : '▸') + ' Ce que tu travailles</div>' + (S.ouv['crit' + k2] ? liste(N.crit) : '')
         + accordsNiv(k2)
         + '<div class="sh-sec">Rythmes et chants</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Les chants déjà vus restent là : on les reprend souvent, et ils sont maîtrisés par cœur à la fin du Confirmé.</p>' + rythmes(N)
         + '<div class="sh-sec">Exercices</div>' + ((k2 === 'intermediaire' || k2 === 'confirme') ? rxHtml(k2) : '') + liste(N.ex)
@@ -9612,16 +9612,28 @@ body{padding-top:34px;}
     } catch(e){}
     setTimeout(function(){ try { showTool(id, document.querySelector('#tool-tabs-all .tool-tab[data-outil="' + id + '"]')); } catch(e){} }, 50);
   };
+  var ORDRE_NIV = ['pas', 'debutant', 'intermediaire', 'confirme'];
+  function nivOuvert(k){
+    if (k === 'pas') return true;
+    var n = ORDRE_NIV.indexOf(nivEleve()); if (n >= ORDRE_NIV.indexOf(k)) return true;   // niveau mis par le prof dans la fiche
+    if (k === 'debutant') return EXOS.every(function(x){ return estReussi(x.cle); });   // Premiers pas réussis
+    return false;
+  }
+  function blocNiv(ico, t, d, k, act){
+    if (nivOuvert(k)) return bloc(ico, t, d, act);
+    var msg = k === 'debutant' ? 'Réussis d’abord tous les exercices des Premiers pas' : 'S’ouvre avec ton professeur, quand le niveau d’avant est acquis';
+    return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + msg + '</div></div></div>';
+  }
   function niveauxBlocs(){
     return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité', 'mfShTab(\'pas\')')
-      + bloc('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'mfShNiv(\'debutant\')')
-      + bloc('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'mfShNiv(\'intermediaire\')')
-      + bloc('🌴', 'Confirmé', 'Kaina, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
+      + blocNiv('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'debutant', 'mfShNiv(\'debutant\')')
+      + blocNiv('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'intermediaire', 'mfShNiv(\'intermediaire\')')
+      + blocNiv('🌴', 'Confirmé', 'Kaina, tous les rythmes, chants par cœur', 'confirme', 'mfShNiv(\'confirme\')');
   }
   window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); retenir(t); _navPush('starter', t); };
-  window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); retenir('niv:' + k); _navPush('starter', 'niv:' + k); };
+  window.mfShNiv = function(k){ stopMetro(); if (!nivOuvert(k)) { toast('🔒 Ce niveau n’est pas encore ouvert'); mfShTab(nivOuvert('debutant') ? 'accueil' : 'pas'); return; } S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); retenir('niv:' + k); _navPush('starter', 'niv:' + k); };
   // Restaure une page Starter (geste retour du téléphone) sans rien repousser dans l'historique
-  window.mfShRestore = function(t){ stopMetro(); S.tab = t || 'accueil'; render(); window.scrollTo(0, 0); };
+  window.mfShRestore = function(t){ stopMetro(); if (/^niv:/.test(t || '') && !nivOuvert(t.slice(4))) t = 'accueil'; S.tab = t || 'accueil'; render(); window.scrollTo(0, 0); };
   window.mfShOuv = function(k){ S.ouv[k] = !S.ouv[k]; var y = window.scrollY; render(); window.scrollTo(0, y); };
   window.mfShChants = function(){ stopMetro(); window._shAncien = true; try { origOuvrir('starter'); } finally { window._shAncien = false; } };
   // ── La tuile « Starter Ukulélé » de l'accueil ouvre cette page ; l'ancienne bibliothèque reste accessible via « Mes chants » ──
