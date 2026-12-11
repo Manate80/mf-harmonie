@@ -41,7 +41,9 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const _sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
   // Voix (parenthèses bleues…) : seulement si la ligne de paroles correspondante en a (sinon une parenthèse d'explication resterait bleue à tort)
-  const txtT = l => (l.voix && typeof _mfTradVoixHtml === 'function') ? _mfTradVoixHtml(l.t) : esc(l.t);
+  // Ligne de traduction entièrement entre ( ), { } ou * * = ligne de voix : toujours en couleur, même si le nombre de lignes diffère
+  const ligneVoix = t => /^\s*(\(.*\)|\{.*\}|\*.*\*)\s*[.,;!?…]*\s*$/.test(String(t || ''));
+  const txtT = l => ((l.voix || (opts.tradComplete && ligneVoix(l.t))) && typeof _mfTradVoixHtml === 'function') ? _mfTradVoixHtml(l.t) : esc(l.t);
   const colL = l => l.json ? l.col : (_couleurPalettePrint(l.col) || '#000');
   const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + txtT(l) + '</div>'; }).join('') + '</div>'; };
   const cols3 = !!(opts.cols3 && trad && trad.length);
