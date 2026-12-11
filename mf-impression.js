@@ -763,3 +763,14 @@ function _mfTradComplete(txt) {
   });
   return out;
 }
+
+// Couleurs de la traduction complète = couleurs des paroles, ligne par ligne (1re ligne traduite = couleur de la 1re ligne de paroles…).
+// Les paroles viennent du champ « Paroles pour vidéo » ; il faut autant de lignes de traduction que de lignes de paroles.
+// Sinon on garde les couleurs des titres de la traduction et on renvoie false.
+function _mfColorerSelonParoles(trad, ch) {
+  const par = (typeof _mfLignesParoles === 'function') ? _mfLignesParoles(ch) : [];
+  if (!par.length || par.length !== trad.length) return false;
+  let bloc = 0, prec = null;
+  trad.forEach((l, i) => { const s = par[i].sec || ''; if (s !== prec) { bloc++; prec = s; } l.col = _mfCouleurSection(s); l.sec = s + '#' + bloc; });
+  return true;
+}

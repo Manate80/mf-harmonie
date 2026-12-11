@@ -1748,7 +1748,7 @@ window.startEleveListener = async function(identifiant, collection_name) {
 
 </script>
 
-<script src="mf-impression.js?v=20261211b"></script>
+<script src="mf-impression.js?v=20261211c"></script>
 <script>
 // ══ DONNÉES ══
 // ══ CHANSONS — gardées en mémoire (copie locale du navigateur = bonus, jamais indispensable) ══
@@ -5898,6 +5898,7 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   // Traduction imprimée = champ « Traduction du chant » (texte complet), telle qu'elle est écrite. Sinon : ancienne source (ligne par ligne).
   if (ch && !cols3) {
     const frC = _mfTradComplete(ch['m-resume']);
+    if (frC.length && !_mfColorerSelonParoles(frC, ch)) toast('ℹ Traduction : ' + frC.length + ' lignes, paroles : ' + _mfLignesParoles(ch).length + ' lignes — couleurs selon les titres de la traduction');
     if (frC.length) { opts.tradComplete = true; _imprimerAvecChoixPlace(c, cid, frC, mode, taille / 100, align, opts, ''); return; }
   }
   if (ch) {
