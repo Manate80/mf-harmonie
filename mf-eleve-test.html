@@ -8895,13 +8895,13 @@ body{padding-top:34px;}
       note:'Si la marche ou le placement des doigts n’est pas encore à 100 %, ce n’est pas bloquant : tu les verrouilles en début d’Intermédiaire.',
       ry:[['Boléro','6 chants',6],['Hula','6 chants',6],['Valse','6 chants',6],['Marche','4 chants : on la découvre, sans pression',4]],
       ex:['Exercices à venir'] },
-    intermediaire:{ nom:'Intermédiaire', crit:['Verrouiller la marche, le maintien et le placement des doigts','Vraie base du chant : la voix entre sur le morceau','Jouer dans les tonalités D, E, F, G, A, B et comprendre la logique de la transposition. Pas besoin de tout maîtriser pour passer en Confirmé : B et E, plus difficiles, se travaillent aussi en Confirmé','Premiers pas vers les intros, petits solos et fins','Le par cœur commence : avec les premiers chants de hula du Débutant, pour travailler l’oreille','Découvrir le kaïna, sans pression'],
+    intermediaire:{ nom:'Intermédiaire', crit:['Verrouiller la marche, le maintien et le placement des doigts','Vraie base du chant : la voix entre sur le morceau','Jouer dans les tonalités D, E, F, G, A, B et comprendre la logique de la transposition. Pas besoin de tout maîtriser pour passer en Confirmé : B et E, plus difficiles, se travaillent aussi en Confirmé','Premiers pas vers les intros, petits solos et fins','Le par cœur commence : avec les premiers chants de hula du Débutant, pour travailler l’oreille','Découvrir le kaina, sans pression'],
       note:'Le nom « Swing » est provisoire : il regroupera des rythmes plus posés (bossa, zouk love, marches lentes), à préciser.',
-      ry:[['Slow rock','6 chants',6],['Reggae','6 chants',6],['Swing (provisoire)','à définir',3],['Marche','+2 chants, soit 6 au total : on la consolide',2],['Kaïna','4 chants : découverte',4]],
+      ry:[['Slow rock','6 chants',6],['Reggae','6 chants',6],['Swing (provisoire)','à définir',3],['Marche','+2 chants, soit 6 au total : on la consolide',2],['Kaina','4 chants : découverte',4]],
       ex:['Exercices à venir'] },
     confirme:{ nom:'Confirmé', crit:['Peu de nouveaux accords','Révision des rythmes d’avant : la frappe, les mesures, pour voir que rien n’est oublié','Gros travail sur les solos, intros et fins de chaque chant','Arrangements personnels à l’oreille, pour te faire plaisir','Tonalités B et E, si elles ne sont pas encore faites','Le par cœur est obligatoire : cap, les chants maîtrisés par cœur à la fin du niveau'],
-      note:'Tu arrives avec beaucoup de chants déjà commencés. Ici on complète tous les rythmes jusqu’à 10 chants, on acquiert le kaïna et on ajoute quelques chants de tāmure, ʻūte et pātaʻutaʻu.',
-      ry:[['Boléro','complété jusqu’à 10 chants',4],['Hula','complété jusqu’à 10 chants',4],['Valse','complété jusqu’à 10 chants',4],['Marche','complétée jusqu’à 10 chants',4],['Slow rock','complété jusqu’à 10 chants',4],['Reggae','complété jusqu’à 10 chants',4],['Kaïna','acquis : 10 chants au total (+6)',6],['Tāmure','2 à 3 chants',3],['ʻŪte','2 à 3 chants',3],['Pātaʻutaʻu','2 à 3 chants',3]],
+      note:'Tu arrives avec beaucoup de chants déjà commencés. Ici on complète tous les rythmes jusqu’à 10 chants, on acquiert le kaina et on ajoute quelques chants de tāmure, ʻūte et pātaʻutaʻu.',
+      ry:[['Boléro','complété jusqu’à 10 chants',4],['Hula','complété jusqu’à 10 chants',4],['Valse','complété jusqu’à 10 chants',4],['Marche','complétée jusqu’à 10 chants',4],['Slow rock','complété jusqu’à 10 chants',4],['Reggae','complété jusqu’à 10 chants',4],['Kaina','acquis : 10 chants au total (+6)',6],['Tāmure','2 à 3 chants',3],['ʻŪte','2 à 3 chants',3],['Pātaʻutaʻu','2 à 3 chants',3]],
       ex:['Exercices à venir'] }
   };
   var NOTE_DIESES = '<div class="sh-note">Ici les accords sont écrits avec des dièses. Attention : A# s’appelle aussi <b>Bb</b>, et D# s’appelle aussi <b>Eb</b>. Tu les verras sous ce nom si tu cherches des paroles sur internet.</div>';
@@ -9618,7 +9618,7 @@ body{padding-top:34px;}
     return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité', 'mfShTab(\'pas\')')
       + bloc('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'mfShNiv(\'debutant\')')
       + bloc('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'mfShNiv(\'intermediaire\')')
-      + bloc('🌴', 'Confirmé', 'Kaïna, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
+      + bloc('🌴', 'Confirmé', 'Kaina, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
   }
   window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); retenir(t); _navPush('starter', t); };
   window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); retenir('niv:' + k); _navPush('starter', 'niv:' + k); };
