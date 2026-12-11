@@ -9094,7 +9094,7 @@ body{padding-top:34px;}
     var joue = Math.floor((S.joue && S.joue[x.cle]) || 0);
     el.innerHTML = joue >= JEU_MIN
       ? '<button class="sh-btn" style="width:100%;margin-top:10px;border-color:#4caf50;color:#4caf50;" onclick="mfShReussi(' + S.exo + ')">✅ J’ai réussi</button>'
-      : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px;">Joue encore ' + Math.ceil((JEU_MIN - joue) / 60 * 10) / 10 + ' min avec « Lancer » pour pouvoir valider.</div>';
+      : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px;">Joue encore ' + String(Math.ceil((JEU_MIN - joue) / 60 * 10) / 10).replace('.', ',') + ' min avec « Lancer » pour pouvoir valider.</div>';
   }
   var PL = { on:false, k:0, t0:0, timer:null, cle:'' };
   function plRate(){ return S.plRate || 8; }
