@@ -614,7 +614,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           return 0;
         })();
         // Les paroles restent prioritaires : la traduction ne dépasse jamais 80 % de leur taille
-        const tradMax = Math.max(12, Math.min(20, tailleParoles ? tailleParoles * 0.8 : 17));
+        const tradMax = Math.max(12, Math.min(26, tailleParoles ? tailleParoles * 0.92 : 18)); // le plus grand possible, toujours un peu plus petit que les paroles
         if (opts.aligneLigne && tls.length && lignes.length >= tls.length && !left.querySelector('.paire')) {
           // Chaque ligne chantée reçoit SA traduction (reliée par le texte) ; un refrain répété reprend la même traduction ; les lignes sans traduction (couplets français…) restent vides
           const res = assocLignes(lignes, tls.length), L = [], E = [], vus = new Set();
@@ -661,7 +661,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           trad.style.marginTop = (lignes.length ? Math.max(0, lignes[0].getBoundingClientRect().top - lr.top) : 0) + 'px';
           // Encadré compact : 13 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
           // Interligne serré (pas de grands blancs) : l'encadré s'arrête à la fin du texte, le blanc éventuel reste en dessous
-          for (let fs = tradMax; fs >= 12; fs -= 0.5) { // 12 px minimum : la traduction reste lisible
+          for (let fs = tradMax; fs >= 12; fs -= 0.25) { // 12 px minimum ; la taille des paroles ne bouge pas, seule la traduction s'adapte
             tls.forEach(el => { el.style.fontSize = fs + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = '1px'; });
             if (page.offsetHeight <= dispo) break;
           }
