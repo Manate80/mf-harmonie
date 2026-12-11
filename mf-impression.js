@@ -40,8 +40,10 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const _motifTitreSection = /^(intro|coupl\w*|pr[eé]-?refrain|refrain|pont|finale?|solo|instrumentale|outro)\s*\d*\s*:?$/i;
   const _sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
+  // Voix (parenthèses bleues…) : seulement si la ligne de paroles correspondante en a (sinon une parenthèse d'explication resterait bleue à tort)
+  const txtT = l => (l.voix && typeof _mfTradVoixHtml === 'function') ? _mfTradVoixHtml(l.t) : esc(l.t);
   const colL = l => l.json ? l.col : (_couleurPalettePrint(l.col) || '#000');
-  const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>'; }).join('') + '</div>'; };
+  const boite = arr => { let precS = null; return '<div class="mfp-trad">' + arr.map(l => { const nouv = precS !== null && l.sec !== precS; precS = l.sec; return '<div class="mfp-tl' + (nouv ? ' mfp-tsec' : '') + '" style="color:' + colL(l) + '">' + txtT(l) + '</div>'; }).join('') + '</div>'; };
   const cols3 = !!(opts.cols3 && trad && trad.length);
   const nbTrad = trad ? trad.length : 0;
   const dessous2 = !!(trad && nbTrad && !cols3 && opts.place === 'dessous2');
@@ -53,7 +55,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   if (dessous) {
     const corps = arr => { let precSec = null; return arr.map(l => {
       const nouv = precSec !== null && l.sec !== precSec; precSec = l.sec;
-      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" data-o="' + esc(l.o || '') + '" style="color:' + colL(l) + '">' + esc(l.t) + '</div>';
+      return '<div class="mfp-bl' + (nouv ? ' mfp-bsec' : '') + '" data-o="' + esc(l.o || '') + '" style="color:' + colL(l) + '">' + txtT(l) + '</div>';
     }).join(''); };
     if (dessous2) {
       // 2 colonnes : couplets + pont à gauche, refrain + finale à droite (même répartition que les paroles)
@@ -661,11 +663,24 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           trad.style.marginTop = (lignes.length ? Math.max(0, lignes[0].getBoundingClientRect().top - lr.top) : 0) + 'px';
           // Encadré compact : 13 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
           // Interligne serré (pas de grands blancs) : l'encadré s'arrête à la fin du texte, le blanc éventuel reste en dessous
-          for (let fs = tradMax; fs >= 12; fs -= 0.25) { // 12 px minimum ; la taille des paroles ne bouge pas, seule la traduction s'adapte
-            tls.forEach(el => { el.style.fontSize = fs + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = '1px'; });
-            if (page.offsetHeight <= dispo) break;
+          // 12 px minimum ; la taille des paroles ne bouge jamais, seule la traduction s'adapte
+          const tailleTradMax = () => { let f = tradMax; for (; f >= 12; f -= 0.25) { tls.forEach(el => { el.style.fontSize = f + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = '1px'; }); if (page.offsetHeight <= dispo) return f; } return 12; };
+          let fsT = tailleTradMax();
+          // Encadré élargi tant que les paroles gardent exactement la même place (pas de ligne coupée, rien sous l'encadré)
+          const rEl = trad.closest('.mfp-right');
+          if (rEl && fsT < tradMax - 0.1) {
+            const hautL = () => left.getBoundingClientRect().height;
+            const debordeL = () => { const lim = left.getBoundingClientRect().right + 1; return Array.from(left.querySelectorAll('.ligne,.ch,.chb,.accord,.seg')).some(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.right > lim; }); };
+            const m0 = String(rEl.style.flex || '').match(/([\d.]+)%/); let pcOk = m0 ? parseFloat(m0[1]) : 34;
+            const h0 = hautL();
+            for (let pc = pcOk + 2; pc <= 60; pc += 2) {
+              rEl.style.flex = '0 0 ' + pc + '%';
+              if (debordeL() || Math.abs(hautL() - h0) > 1) break;
+              const f = tailleTradMax(); if (f > fsT + 0.1) { fsT = f; pcOk = pc; } if (f >= tradMax - 0.1) break;
+            }
+            rEl.style.flex = '0 0 ' + pcOk + '%'; tailleTradMax();
           }
-          if (tls.length && lignes.length !== tls.length) toast('ℹ Traduction : ' + tls.length + ' lignes pour ' + lignes.length + ' lignes de paroles — alignement ligne par ligne impossible');
+          if (tls.length && lignes.length !== tls.length && !opts.tradComplete) toast('ℹ Traduction : ' + tls.length + ' lignes pour ' + lignes.length + ' lignes de paroles — alignement ligne par ligne impossible');
         }
       });
     }
@@ -771,6 +786,15 @@ function _mfColorerSelonParoles(trad, ch) {
   const par = (typeof _mfLignesParoles === 'function') ? _mfLignesParoles(ch) : [];
   if (!par.length || par.length !== trad.length) return false;
   let bloc = 0, prec = null;
-  trad.forEach((l, i) => { const s = par[i].sec || ''; if (s !== prec) { bloc++; prec = s; } l.col = _mfCouleurSection(s); l.sec = s + '#' + bloc; });
+  const FIN = { '(': ')', '{': '}', '*': '*' };
+  const signe = x => { const v = String(x || '').trim(); if (v.length < 3) return ''; const a = v[0]; return (FIN[a] && v[v.length - 1] === FIN[a]) ? a : ''; };
+  trad.forEach((l, i) => {
+    const s = par[i].sec || ''; if (s !== prec) { bloc++; prec = s; } l.col = _mfCouleurSection(s); l.sec = s + '#' + bloc;
+    // Code couleur des voix : la traduction garde ses parenthèses, en bleu (ou rose / vert) comme la ligne de paroles
+    if (/[({*]/.test(par[i].txt)) {
+      l.voix = true;
+      const sg = signe(par[i].txt); if (sg && !/[({*]/.test(l.t)) l.t = sg + l.t.trim() + FIN[sg]; // ligne entière chantée par une voix
+    }
+  });
   return true;
 }
