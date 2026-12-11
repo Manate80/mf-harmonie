@@ -1182,7 +1182,7 @@ function mfProgSave(id){
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, doc, getDoc, getDocs, collection, updateDoc, addDoc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCtkD4TNWp_oVEAY0bi6KEhBHInn0cD7Go",
@@ -1210,7 +1210,65 @@ window.mfAttendreAuth = function() {
   // maintenant plus de marge pour ce cas plus lent, sans changer le cas rapide habituel.
   return window.mfAuthPret ? Promise.resolve() : Promise.race([window.mfAuthAttendre, new Promise(r => setTimeout(r, 8000))]);
 };
-signInAnonymously(authFB).catch(e => console.warn('Connexion Firebase anonyme échouée:', e));
+// 6 déc. 2026 : on garde la vraie connexion de ELE_SAMSUNG (test) au rechargement ; tout autre cas = anonyme comme avant.
+authFB.authStateReady().then(() => {
+  const u = authFB.currentUser;
+  if (!u || (!u.isAnonymous && !/^(ELE|ABO|PROF)_/.test(u.uid))) return signInAnonymously(authFB);
+}).catch(e => console.warn('Connexion Firebase anonyme échouée:', e));
+
+// ══ VRAIE CONNEXION (vérifiée par le serveur, fonction mfConnexion) — essai ELE_SAMSUNG seulement ══
+// En cas d'échec (réseau, serveur), on reste sur l'ancienne méthode : l'élève n'est jamais bloqué.
+// 6 déc. 2026 (étape 2) : ouvert à tous les élèves (ELE_) et abonnés (ABO_).
+window.mfConnexionServeurAutorisee = function(id) { return /^(ELE|ABO)_/.test(String(id || '').trim().toUpperCase()); };
+// Si le serveur échoue alors qu'un AUTRE compte est encore connecté sur l'appareil : on repasse en anonyme.
+window._mfQuitterAutreCompte = async function(identifiant) {
+  try { const u = authFB.currentUser; if (u && !u.isAnonymous && u.uid !== String(identifiant || '').trim().toUpperCase()) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
+};
+window.mfConnexionServeur = async function(identifiant, code) {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch('https://us-central1-mf-harmonie-des-iles.cloudfunctions.net/mfConnexion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ data: { identifiant, code } })
+    });
+    clearTimeout(t);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.result || !j.result.jeton) { window.mfConnexionServeurEtat = 'refusée (' + ((j.error && j.error.message) || r.status) + ')'; return false; }
+    await signInWithCustomToken(authFB, j.result.jeton);
+    window.mfAuthPret = true;
+    window.mfConnexionServeurEtat = 'OK';
+    return true;
+  } catch (e) { window.mfConnexionServeurEtat = 'échec (' + (e && (e.code || e.name || e.message) || e) + ')'; return false; }
+  finally { if (window.mfConnexionServeurEtat !== 'OK') await window._mfQuitterAutreCompte(identifiant);
+    try { if (window.mfConnexionServeurEtat) sessionStorage.setItem('mf_conn_serveur', window.mfConnexionServeurEtat + ' · ' + new Date().toLocaleTimeString('fr-FR')); } catch (e) {} }
+};
+window.mfDeconnexionServeur = async function() {
+  try { const u = authFB.currentUser; if (u && !u.isAnonymous) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
+};
+// ══ 11 déc. 2026 : BADGE AUTOMATIQUE — resté connecté sur l'appareil ? on redemande le vrai badge au serveur
+// avec le code gardé sur l'appareil, sans rien demander. Réponses : 'OK', 'refusée…' (code refusé),
+// 'échec…' (serveur injoignable), 'sans-code' (aucun code sur l'appareil).
+window.mfBadgeAuto = async function(identifiant, codes) {
+  const id = String(identifiant || '').trim().toUpperCase();
+  if (!/^(ELE|ABO|PROF)_/.test(id)) return 'sans-code';
+  try { await window.mfAttendreAuth(); } catch (e) {}
+  const deja = authFB.currentUser;
+  if (deja && !deja.isAnonymous && deja.uid === id) return 'OK';
+  const liste = [...new Set((codes || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean))];
+  let etat = 'sans-code';
+  for (const c of liste) {
+    await window.mfConnexionServeur(id, c);
+    const u = authFB.currentUser;
+    if (u && !u.isAnonymous && u.uid === id) return 'OK';
+    try { etat = sessionStorage.getItem('mf_conn_serveur') || 'échec'; } catch (e) { etat = 'échec'; }
+    if (!/^refus/.test(etat)) break;
+  }
+  return etat;
+};
+window.mfEtatConnexionFirebase = function() {
+  const u = authFB.currentUser;
+  return !u ? 'aucune' : (u.isAnonymous ? 'anonyme' : u.uid + ' ✅');
+};
 
 
 // ══ NOTIFICATIONS (MFN) — collection Firestore « notifications », champ cible : 'eleve:ID' | 'prof:ID' | 'admin' ══
@@ -4232,6 +4290,13 @@ async function seConnecter() {
 
   let el = null;
 
+  // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche.
+  let serveurOK = false;
+  if (window.mfConnexionServeurAutorisee && window.mfConnexionServeurAutorisee(id)) {
+    try { if (window.mfAttendreAuth) await window.mfAttendreAuth(); } catch (e) {}
+    serveurOK = await window.mfConnexionServeur(id, code);
+  }
+
   // 1. Chercher dans Firestore (priorité) — eleves puis abonnes
   if (window.getEleveFirestore) {
     el = await window.getEleveFirestore(id);
@@ -4259,7 +4324,7 @@ async function seConnecter() {
     }
   }
 
-  if (!el || (el.mdp !== code && el.code !== code)) {
+  if (!el || (!serveurOK && el.mdp !== code && el.code !== code)) {
     document.getElementById('login-err').style.display = 'block'; return;
   }
   if (el.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
@@ -4534,6 +4599,17 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
   if (session.identifiant) {
+    // 11 déc. 2026 : badge automatique avec le code gardé sur l'appareil (l'élève ne voit rien).
+    if (window.mfBadgeAuto) {
+      const _loc = LS.getArr('eleves').concat(LS.getArr('abonnes')).find(e => e.identifiant === session.identifiant) || {};
+      const _b = await window.mfBadgeAuto(session.identifiant, [_loc.code, _loc.mdp]);
+      // Code refusé (changé, compte fermé…) : retour à la page de connexion, une seule fois par onglet.
+      if (/^refus/.test(_b)) {
+        let _deja = false;
+        try { _deja = sessionStorage.getItem('mf_badge_retour') === session.identifiant; sessionStorage.setItem('mf_badge_retour', session.identifiant); } catch (e) { _deja = true; }
+        if (!_deja) { localStorage.removeItem(SESSION_KEY); window.location.href = 'index.html'; return; }
+      }
+    }
     let el = null;
     // Chercher en priorité les données fraîches sur Firestore (comme à la connexion manuelle) —
     // sinon la transposition/BPM sauvegardés par l'élève ne seraient pas retrouvés après une

@@ -1246,6 +1246,26 @@ window.mfConnexionServeur = async function(identifiant, code) {
 window.mfDeconnexionServeur = async function() {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
 };
+// ══ 11 déc. 2026 : BADGE AUTOMATIQUE — resté connecté sur l'appareil ? on redemande le vrai badge au serveur
+// avec le code gardé sur l'appareil, sans rien demander. Réponses : 'OK', 'refusée…' (code refusé),
+// 'échec…' (serveur injoignable), 'sans-code' (aucun code sur l'appareil).
+window.mfBadgeAuto = async function(identifiant, codes) {
+  const id = String(identifiant || '').trim().toUpperCase();
+  if (!/^(ELE|ABO|PROF)_/.test(id)) return 'sans-code';
+  try { await window.mfAttendreAuth(); } catch (e) {}
+  const deja = authFB.currentUser;
+  if (deja && !deja.isAnonymous && deja.uid === id) return 'OK';
+  const liste = [...new Set((codes || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean))];
+  let etat = 'sans-code';
+  for (const c of liste) {
+    await window.mfConnexionServeur(id, c);
+    const u = authFB.currentUser;
+    if (u && !u.isAnonymous && u.uid === id) return 'OK';
+    try { etat = sessionStorage.getItem('mf_conn_serveur') || 'échec'; } catch (e) { etat = 'échec'; }
+    if (!/^refus/.test(etat)) break;
+  }
+  return etat;
+};
 window.mfEtatConnexionFirebase = function() {
   const u = authFB.currentUser;
   return !u ? 'aucune' : (u.isAnonymous ? 'anonyme' : u.uid + ' ✅');
@@ -4357,6 +4377,14 @@ async function seConnecter() {
 
   let el = null;
 
+  // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche — les nouvelles règles
+  // Firestore ne laisseront lire une fiche qu'avec le bon badge.
+  let serveurOK = false;
+  if (window.mfConnexionServeurAutorisee && window.mfConnexionServeurAutorisee(id)) {
+    try { if (window.mfAttendreAuth) await window.mfAttendreAuth(); } catch (e) {}
+    serveurOK = await window.mfConnexionServeur(id, code);
+  }
+
   // 1. Chercher dans Firestore (priorité) — eleves puis abonnes
   if (window.getEleveFirestore) {
     el = await window.getEleveFirestore(id);
@@ -4384,13 +4412,12 @@ async function seConnecter() {
     }
   }
 
-  if (!el || (el.mdp !== code && el.code !== code)) {
+  if (!el || (!serveurOK && el.mdp !== code && el.code !== code)) {
     document.getElementById('login-err').style.display = 'block'; return;
   }
   if (el.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   if (el.statut === 'En attente de confirmation') { document.getElementById('login-pending').style.display = 'block'; return; }
 
-  if (window.mfConnexionServeurAutorisee && window.mfConnexionServeurAutorisee(id)) await window.mfConnexionServeur(id, code);
   eleveActif = el;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: id }));
   // Démarrer le système de session (1 support, ou 2 pour foyer famille)
@@ -4663,6 +4690,17 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
   if (session.identifiant) {
+    // 11 déc. 2026 : badge automatique avec le code gardé sur l'appareil (l'élève ne voit rien).
+    if (window.mfBadgeAuto) {
+      const _loc = LS.getArr('eleves').concat(LS.getArr('abonnes')).find(e => e.identifiant === session.identifiant) || {};
+      const _b = await window.mfBadgeAuto(session.identifiant, [_loc.code, _loc.mdp]);
+      // Code refusé (changé, compte fermé…) : retour à la page de connexion, une seule fois par onglet.
+      if (/^refus/.test(_b)) {
+        let _deja = false;
+        try { _deja = sessionStorage.getItem('mf_badge_retour') === session.identifiant; sessionStorage.setItem('mf_badge_retour', session.identifiant); } catch (e) { _deja = true; }
+        if (!_deja) { localStorage.removeItem(SESSION_KEY); window.location.href = 'index.html'; return; }
+      }
+    }
     let el = null;
     // Chercher en priorité les données fraîches sur Firestore (comme à la connexion manuelle) —
     // sinon la transposition/BPM sauvegardés par l'élève ne seraient pas retrouvés après une

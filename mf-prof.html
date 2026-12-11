@@ -830,6 +830,26 @@ window.mfConnexionServeur = async function(identifiant, code) {
   try { sessionStorage.setItem('mf_conn_serveur', etat + ' · ' + new Date().toLocaleTimeString('fr-FR')); } catch (e) {}
   return etat === 'OK';
 };
+// ══ 11 déc. 2026 : BADGE AUTOMATIQUE — resté connecté sur l'appareil ? on redemande le vrai badge au serveur
+// avec le code gardé sur l'appareil, sans rien demander. Réponses : 'OK', 'refusée…' (code refusé),
+// 'échec…' (serveur injoignable), 'sans-code' (aucun code sur l'appareil).
+window.mfBadgeAuto = async function(identifiant, codes) {
+  const id = String(identifiant || '').trim().toUpperCase();
+  if (!/^(ELE|ABO|PROF)_/.test(id)) return 'sans-code';
+  try { await window.mfAttendreAuth(); } catch (e) {}
+  const deja = authFB.currentUser;
+  if (deja && !deja.isAnonymous && deja.uid === id) return 'OK';
+  const liste = [...new Set((codes || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean))];
+  let etat = 'sans-code';
+  for (const c of liste) {
+    await window.mfConnexionServeur(id, c);
+    const u = authFB.currentUser;
+    if (u && !u.isAnonymous && u.uid === id) return 'OK';
+    try { etat = sessionStorage.getItem('mf_conn_serveur') || 'échec'; } catch (e) { etat = 'échec'; }
+    if (!/^refus/.test(etat)) break;
+  }
+  return etat;
+};
 window.mfDeconnexionServeur = async function() {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
 };
@@ -987,6 +1007,11 @@ async function seConnecter() {
 
   let prof = null;
 
+  // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche.
+  try { if (window.mfAttendreAuth) await window.mfAttendreAuth(); } catch (e) {}
+  const serveurOK = window.mfConnexionServeur ? await window.mfConnexionServeur(id, code) : false;
+  if (serveurOK) setTimeout(() => { try { toast('🔐 Connexion sécurisée ✅'); } catch(e) {} }, 1500);
+
   // 1. Chercher dans Firestore (priorité)
   if (window.getProfFirestore) {
     prof = await window.getProfFirestore(id);
@@ -1004,13 +1029,12 @@ async function seConnecter() {
     prof = profs.find(p => p.identifiant === id && p.actif !== false) || null;
   }
 
-  if (!prof || (prof.mdp !== code && prof.code !== code)) {
+  if (!prof || (!serveurOK && prof.mdp !== code && prof.code !== code)) {
     document.getElementById('login-err').style.display = 'block'; return;
   }
   if (prof.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   if (prof.statut === 'En attente de validation') { document.getElementById('login-pending').style.display = 'block'; return; }
 
-  if (window.mfConnexionServeur && await window.mfConnexionServeur(id, code)) setTimeout(() => { try { toast('🔐 Connexion sécurisée ✅'); } catch(e) {} }, 1500);
   profActif = prof;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: id }));
   lancerApp();
@@ -1039,6 +1063,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (window.mfAttendreAuth) await window.mfAttendreAuth();
   const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
   if (!session.identifiant) return;
+  // 11 déc. 2026 : badge automatique avec le code gardé sur l'appareil (le prof ne voit rien).
+  if (window.mfBadgeAuto) {
+    const _loc = S.getArr('profs').find(p => p.identifiant === session.identifiant) || {};
+    const _b = await window.mfBadgeAuto(session.identifiant, [_loc.code, _loc.mdp]);
+    // Code refusé (changé, compte fermé…) : on montre l'écran de connexion.
+    if (/^refus/.test(_b)) { localStorage.removeItem(SESSION_KEY); return; }
+  }
   // 1. Essayer localStorage d'abord (rapide)
   const profs = S.getArr('profs');
   let prof = profs.find(p => p.identifiant === session.identifiant && p.actif !== false && p.statut !== 'En attente de validation');

@@ -1335,6 +1335,13 @@ async function seConnecter(){
   var btn=document.getElementById('conn-btn');
   if(btn){btn.disabled=true;btn.textContent='Connexion...';}
   var utilisateur=null;
+  // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche — les nouvelles règles
+  // Firestore ne laisseront lire une fiche qu'avec le bon badge.
+  var serveurOK=false;
+  if(window.mfConnexionServeurAutorisee&&window.mfConnexionServeurAutorisee(id)){
+    try{if(window.mfAttendreAuth)await window.mfAttendreAuth();}catch(e){}
+    serveurOK=await window.mfConnexionServeur(id,code);
+  }
   // Déterminer la collection par préfixe
   var col = id.startsWith('PROF_') ? 'profs' : id.startsWith('ABO_') ? 'abonnes' : 'eleves';
   // Chercher dans Firestore avec timeout de sécurité (évite un blocage si réseau lent/coupé)
@@ -1358,16 +1365,10 @@ async function seConnecter(){
   if(btn){btn.disabled=false;btn.textContent='Se connecter →';}
   if(!utilisateur||!utilisateur.data){document.getElementById('conn-err').style.display='block';return;}
   var u=utilisateur.data;
-  if(u.mdp!==code&&u.code!==code){document.getElementById('conn-err').style.display='block';return;}
+  if(!serveurOK&&u.mdp!==code&&u.code!==code){document.getElementById('conn-err').style.display='block';return;}
   if(u.actif===false){document.getElementById('conn-err').style.display='block';return;}
   // Ne bloquer sur attente que pour élèves et abonnés, pas les profs
   if(utilisateur.type!=='prof'&&(u.statut==='En attente de confirmation'||u.statut==='En attente de validation')){document.getElementById('conn-pending').style.display='block';return;}
-  // Essai ELE_SAMSUNG : vraie connexion vérifiée par le serveur (sans jamais bloquer)
-  if(window.mfConnexionServeurAutorisee&&window.mfConnexionServeurAutorisee(id)){
-    if(btn){btn.disabled=true;btn.textContent='Connexion...';}
-    await window.mfConnexionServeur(id,code);
-    if(btn){btn.disabled=false;btn.textContent='Se connecter →';}
-  }
   // Rediriger selon type
   if(utilisateur.type==='prof'){
     localStorage.setItem('mfhi5_prof_session',JSON.stringify({identifiant:id}));
