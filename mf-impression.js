@@ -8,6 +8,50 @@ function _imprimerAvecChoixPlace(c, cid, trad, mode, facteur, align, opts, raiso
   const pm = _mfPlaceMode(opts, mode);
   _imprimerStarterParolesAvecTrad(c, cid, trad, pm.mode, facteur, align, true, raison, pm.opts);
 }
+// Main des diagrammes imprimés : on lit le bouton Droitier / Gaucher de la fiche affichée à l'écran
+// (iframe de la fiche, y compris dans une vue élève ouverte depuis l'admin). Sans fiche visible :
+// préférence de l'élève (« Ma vue de l'ukulélé »). Par défaut : droitier.
+function _mfMainImpression(cid) {
+  const lire = f => {
+    try {
+      const d = f.contentDocument; if (!d) return null;
+      const bg = d.getElementById('btn-main-gaucher'), bd = d.getElementById('btn-main-droitier');
+      if (bg || bd) return (bg && bg.classList.contains('on')) ? 'gaucher' : 'droitier';
+    } catch (e) {}
+    return null;
+  };
+  const visible = f => { try { return !!(f.offsetParent || f.getClientRects().length); } catch (e) { return false; } };
+  const cidBase = String(cid || '').replace(/-imp$/, '');
+  // 1) L'iframe de la fiche liée à ce bouton d'impression
+  const cibles = [document.getElementById(cidBase + '-frame'), document.getElementById(cidBase), document.getElementById(cid)];
+  for (const el of cibles) {
+    if (!el) continue;
+    const frames = el.tagName === 'IFRAME' ? [el] : Array.from(el.querySelectorAll('iframe'));
+    for (const f of frames) { const m = lire(f); if (m) return m; }
+  }
+  // 2) Toute fiche visible, y compris dans une vue imbriquée (même site)
+  const chercher = (doc, prof) => {
+    if (!doc || prof > 3) return null;
+    for (const f of Array.from(doc.querySelectorAll('iframe'))) {
+      if (!visible(f)) continue;
+      const m = lire(f); if (m) return m;
+      let sous = null; try { sous = f.contentDocument; } catch (e) {}
+      const r = chercher(sous, prof + 1); if (r) return r;
+    }
+    return null;
+  };
+  const m = chercher(document, 0); if (m) return m;
+  // 3) Préférence de l'élève
+  try { if (typeof eleveActif !== 'undefined' && eleveActif && String(eleveActif.vueUkulele || '').indexOf('gaucher') === 0) return 'gaucher'; } catch (e) {}
+  return 'droitier';
+}
+function _mfDictParMain(main) {
+  if (main === 'gaucher') {
+    if (typeof getAccordsDictParMain === 'function') return getAccordsDictParMain('gaucher');
+    if (typeof getAccordsEleveDictParMain === 'function') return getAccordsEleveDictParMain('gaucher');
+  }
+  return getAccordsDict();
+}
 function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, decalAccords, avecTrad, raisonTrad, opts) {
   opts = opts || {};
   // Réglage unique, choisi par l'admin pour TOUTES les chansons : impression sur 2 pages (gros caractères). Jamais choisi automatiquement.
@@ -35,8 +79,10 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl">' + (bas ? 'B' : 'H') + '</span></div>';
   }).join('');
   const accords = detecterAccordsHTML(htmlTr);
-  const dict = getAccordsDict();
-  const diag = accords.filter(a => dict[a]).map(a => '<div class="mfp-d">' + genDiagAdmin(a, false, 'droitier') + '<div class="mfp-dn">' + esc(String(dict[a].nom || a).split('/')[0].trim()) + '</div></div>').join('');
+  // Diagrammes : droitier ou gaucher selon le bouton 🤜 Droitier / 🤛 Gaucher de la fiche affichée
+  const mainImp = _mfMainImpression(cid);
+  const dict = _mfDictParMain(mainImp);
+  const diag = accords.filter(a => dict[a]).map(a => '<div class="mfp-d">' + genDiagAdmin(a, false, mainImp) + '<div class="mfp-dn">' + esc(String(dict[a].nom || a).split('/')[0].trim()) + '</div></div>').join('');
   const _motifTitreSection = /^(intro|coupl\w*|pr[eé]-?refrain|refrain|pont|finale?|solo|instrumentale|outro)\s*\d*\s*:?$/i;
   const _sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
