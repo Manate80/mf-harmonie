@@ -9585,7 +9585,7 @@ body{padding-top:34px;}
         + '<p style="font-size:14px;margin-bottom:8px;">Des accords et des notions en plus, pour aller plus loin.</p>';
     } else if (S.tab === 'pas') {
       var P = NIVD.pas;
-      h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>' + liste(P.crit)
+      h = '<div class="card-title">👣 ' + P.nom + '</div>' + barreProg() + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>' + liste(P.crit)
         + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
         + '<div class="sh-sec">Exercices</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:4px;">Exemples d’enchaînements, d’autres viendront.</p>' + exosHtml()
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
@@ -9624,8 +9624,17 @@ body{padding-top:34px;}
     var msg = k === 'debutant' ? 'Réussis d’abord tous les exercices des Premiers pas' : 'S’ouvre avec ton professeur, quand le niveau d’avant est acquis';
     return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + msg + '</div></div></div>';
   }
+  // Progression des Premiers pas : exercices réussis sur le total, avec une barre
+  function progPas(){ var n = EXOS.filter(function(x){ return estReussi(x.cle); }).length; return { n:n, t:EXOS.length }; }
+  function barreProg(){
+    var p = progPas(), pc = Math.round(p.n / p.t * 100), fini = p.n >= p.t;
+    return '<div style="margin:0 0 14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Ma progression</span><b style="color:' + (fini ? '#4caf50' : 'var(--orL)') + ';">' + p.n + '/' + p.t + ' exercices réussis</b></div>'
+      + '<div style="height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;"><div style="height:100%;width:' + pc + '%;background:' + (fini ? '#4caf50' : 'var(--or)') + ';"></div></div>'
+      + (fini ? '<div style="font-size:12px;color:#4caf50;margin-top:4px;">Bravo ! Le Débutant est ouvert.</div>' : '') + '</div>';
+  }
   function niveauxBlocs(){
-    return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité', 'mfShTab(\'pas\')')
+    var p = progPas();
+    return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité · ' + p.n + '/' + p.t + ' réussis', 'mfShTab(\'pas\')')
       + blocNiv('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'debutant', 'mfShNiv(\'debutant\')')
       + blocNiv('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'intermediaire', 'mfShNiv(\'intermediaire\')')
       + blocNiv('🌴', 'Confirmé', 'Kaina, tous les rythmes, chants par cœur', 'confirme', 'mfShNiv(\'confirme\')');
