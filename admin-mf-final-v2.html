@@ -6579,7 +6579,7 @@ function renderNotifs(){
   var card=document.createElement('div');
   card.className='card';
   card.style.cssText='border-color:rgba(201,146,42,.5);margin-bottom:14px;';
-  card.innerHTML='<div class="card-title" style="color:var(--orL);">🔔 Nouvelles inscriptions ('+notifs.length+')</div>';
+  card.innerHTML='<div class="card-title" style="color:var(--orL);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>🔔 Nouvelles inscriptions ('+notifs.length+')</span><button class="btn-sm" style="border-color:#555;color:#ccc;" onclick="marquerToutesNotifsLues()">✕ Tout marquer lu</button></div>';
   notifs.forEach(function(n,i){
     var needsVal=n.needsValidation||n.type==='domicile'||n.type==='promo'||n.type==='professeur'||n.type==='en-ligne';
     var item=document.createElement('div');item.className='notif-item';
@@ -6631,6 +6631,16 @@ function marquerNotifLue(idx){
   const pending=notifs.filter(n=>!n.lu);
   if(pending[idx]){const t=pending[idx];const ri=notifs.indexOf(t);if(ri>-1){notifs[ri].lu=true;localStorage.setItem('mfhi5_notifs',JSON.stringify(notifs));if(notifs[ri].docId&&window.marquerNotifLueFirestore)window.marquerNotifLueFirestore(notifs[ri].docId);}}
   renderNotifs();renderDashboard();
+}
+// Tout marquer lu d'un coup (sauf ce qui attend une validation : inscription à valider, prof…)
+function marquerToutesNotifsLues(){
+  const notifs=JSON.parse(localStorage.getItem('mfhi5_notifs')||'[]');
+  const aValider=n=>n.needsValidation||n.type==='domicile'||n.type==='promo'||n.type==='professeur'||n.type==='en-ligne';
+  let nb=0;
+  notifs.forEach(n=>{ if(!n.lu && !aValider(n)){ n.lu=true; nb++; if(n.docId&&window.marquerNotifLueFirestore)window.marquerNotifLueFirestore(n.docId); } });
+  localStorage.setItem('mfhi5_notifs',JSON.stringify(notifs));
+  renderNotifs();renderDashboard();
+  if(typeof toast==='function')toast('✅ '+nb+' notification(s) marquée(s) lue(s)'+(notifs.some(n=>!n.lu)?' — les validations à faire restent affichées':''));
 }
 function validerInscription(identifiant,idx){
   if(identifiant.startsWith('PROF_')){
@@ -16843,7 +16853,17 @@ window.saveNotifFirestore=async function(notif){
           }, 160);
         }catch(e){}
       }
-      window.ocAlerteAdmin = function(titre, corps, type, docId){
+      // Date d'origine d'un document Firestore (createdAt, date…), sinon vide
+      window.ocDateOrigine = function(d){
+        try{
+          const v = d && (d.createdAt || d.dateCreation || d.creeLe || d.date);
+          if(v && v.toDate) return v.toDate().toLocaleString('fr-FR');
+          if(typeof v === 'number') return new Date(v).toLocaleString('fr-FR');
+          if(typeof v === 'string' && v.trim()) return v.trim();
+        }catch(e){}
+        return '';
+      };
+      window.ocAlerteAdmin = function(titre, corps, type, docId, dateOrig){
         if(localStorage.getItem('mfhi5_alertes_son') !== 'off') ocBeep();
         try{ if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}
         if(localStorage.getItem('mfhi5_alertes_notif') !== 'off' && 'Notification' in window && Notification.permission === 'granted'){
@@ -16853,7 +16873,7 @@ window.saveNotifFirestore=async function(notif){
         // Alimente aussi le badge rouge 🔔 + panneau de l'Accueil (mfhi5_notifs), pour tout voir même sans son/notif
         try{
           const notifs = JSON.parse(localStorage.getItem('mfhi5_notifs')||'[]');
-          notifs.unshift({ nom: titre, identifiant:'', formule: corps||'', docId: docId||'', date: new Date().toLocaleString('fr-FR'), type: type||'alerte', needsValidation:false, lu:false });
+          notifs.unshift({ nom: titre, identifiant:'', formule: corps||'', docId: docId||'', date: dateOrig || new Date().toLocaleString('fr-FR'), type: type||'alerte', needsValidation:false, lu:false });
           localStorage.setItem('mfhi5_notifs', JSON.stringify(notifs));
           if(typeof renderNotifs === 'function') renderNotifs();
         }catch(e){}
@@ -16867,14 +16887,21 @@ window.saveNotifFirestore=async function(notif){
         ocBeep();
         if(typeof toast === 'function') toast('🔔 Alertes admin activées (son + notifications + badge Accueil)');
       };
+      // Ouverture de l'admin : tout ce qui existe déjà avant n'est JAMAIS annoncé comme nouveau.
+      // Une liste venue du cache (réseau coupé au démarrage) ne compte pas comme liste de départ :
+      // sinon, au retour du réseau, tous les élèves et messages déjà connus étaient ré-annoncés d'un coup.
+      const ocOuverture = Date.now();
+      const ocTropAncien = d => { const v = d && d.createdAt; const ms = (v && v.toMillis) ? v.toMillis() : (typeof v === 'number' ? v : 0); return ms > 0 && ms < ocOuverture - 5*60*1000; };
       function ecouterNouveautes(nomCollection, libelle, champNom, typeNotif){
         let premierChargement = true;
-        onSnapshot(col(db,nomCollection), snap=>{
+        onSnapshot(col(db,nomCollection), {includeMetadataChanges:true}, snap=>{
+          if(snap.metadata && snap.metadata.fromCache) return;
           if(premierChargement){ premierChargement = false; return; }
           snap.docChanges().forEach(chg=>{
             if(chg.type === 'added'){
               const d = chg.doc.data();
-              window.ocAlerteAdmin('🔔 ' + libelle, d[champNom] || d.nom || d.identifiant || '', typeNotif);
+              if(ocTropAncien(d)) return;
+              window.ocAlerteAdmin('🔔 ' + libelle, d[champNom] || d.nom || d.identifiant || '', typeNotif, '', window.ocDateOrigine(d));
             }
           });
         });
@@ -16906,7 +16933,8 @@ window.saveNotifFirestore=async function(notif){
           alert('✅ '+L.length+' rapport(s) son '+periode+' copiés et téléchargés.');
         }catch(e){ console.warn('mfCopierRapportsSon:',e); alert('Erreur : '+(e&&e.message?e.message:e)); }
       };
-      onSnapshot(col(db,'notifications'), snap=>{
+      onSnapshot(col(db,'notifications'), {includeMetadataChanges:true}, snap=>{
+        if(snap.metadata && snap.metadata.fromCache) return;
         if(premierChargementNotifs){
           premierChargementNotifs = false;
           // Diagnostics reçus pendant que l'admin était fermé (moins de 48 h), une seule fois chacun
@@ -16917,7 +16945,7 @@ window.saveNotifFirestore=async function(notif){
             const ms = (d.createdAt && d.createdAt.toMillis) ? d.createdAt.toMillis() : 0;
             if(ms < limite || vus.indexOf(dc.id) >= 0) return;
             diagVu(dc.id);
-            window.ocAlerteAdmin('🔔 ' + (d.titre || 'Diagnostic'), d.message || d.texte || '', 'alerte', dc.id);
+            window.ocAlerteAdmin('🔔 ' + (d.titre || 'Diagnostic'), d.message || d.texte || '', 'alerte', dc.id, window.ocDateOrigine(d));
           });
           return;
         }
@@ -16926,8 +16954,10 @@ window.saveNotifFirestore=async function(notif){
             const d = chg.doc.data();
             if(d.cible && d.cible !== 'admin') return;   // notifications destinées à un prof ou un élève : pas d'alarme chez l'admin
             if(d.lu === true) return;                     // déjà marquée « lue » (sur un autre appareil)
+            if(ocTropAncien(d)) return;                   // ancien message : pas une nouveauté
+            if(!(d.titre || d.message || d.texte)) return; // message vide : rien à annoncer
             if(d.type === 'diagnostic') diagVu(chg.doc.id);
-            window.ocAlerteAdmin('🔔 ' + (d.titre || 'Nouvelle confirmation'), d.message || d.texte || '', 'alerte', chg.doc.id);
+            window.ocAlerteAdmin('🔔 ' + (d.titre || 'Nouvelle confirmation'), d.message || d.texte || '', 'alerte', chg.doc.id, window.ocDateOrigine(d));
           }
         });
       });
