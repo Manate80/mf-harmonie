@@ -8852,7 +8852,7 @@ body{padding-top:34px;}
 @keyframes flotteHaut{0%,100%{transform:translateY(0);opacity:.55;}50%{transform:translateY(-6px);opacity:1;}}
 @keyframes flotteBas{0%,100%{transform:translateY(0);opacity:.55;}50%{transform:translateY(6px);opacity:1;}}
 .sh-note{background:rgba(0,188,212,.08);border:1px solid rgba(0,188,212,.35);color:var(--cyanL);font-size:13px;padding:10px 12px;border-radius:4px;margin-bottom:14px;}
-.sh-sec{font-family:Georgia,serif;font-size:11px;color:var(--or);letter-spacing:2px;text-transform:uppercase;margin:18px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.sh-sec{font-family:Georgia,serif;font-size:13px;color:var(--or);letter-spacing:2px;text-transform:uppercase;margin:18px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
 .sh-metro{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;background:var(--card2);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;}
 .sh-arrow{font-size:56px;line-height:1;color:var(--orL);height:64px;display:flex;align-items:center;}
 .sh-bpm{display:flex;align-items:center;gap:10px;}
@@ -8890,7 +8890,7 @@ body{padding-top:34px;}
   var NIVD = {
     pas:{ nom:'Les premiers pas', crit:['Posture : bien tenir l’ukulélé, doigts à l’arrière du manche, sans crispation','Repères : les mesures, les tempos et les explications de base','Premiers accords : placer et passer C, Am, F, G7','Métronome et flèches : tenir bas, bas, bas… C’est la phase la plus importante : elle donne l’oreille pour tenir un temps et une mesure réguliers','Premiers changements d’accord : par exemple C puis G7, 2 mesures chacun (8 temps), en boucle : on compte 1-2-3-4, 1-2-3-4 et on apprend la différence entre le temps et la mesure'],
       note:'Il y a peu de choses ici, mais c’est le plus important : ça débloque tout le reste. Quand ces bases sont posées, tu passes au Débutant.',
-      ex:['C ↔ G7 : 2 mesures (8 temps) chacun, en boucle','C ↔ F','F ↔ G7','C, F, G7 en boucle'] },
+      },
     debutant:{ nom:'Débutant', crit:['Perfectionner : le maintien, les doigts, le temps et les mesures','Tout se joue en tonalité de C : maîtriser C, Am, F, G7, puis apprendre Em, Dm, E7, G, A et D, avec la frappe','Rien n’est bloqué : si un chant demande un autre accord, tu peux l’apprendre, et il apparaît tout seul quand tu ouvres le chant','Jouer et chanter simplement : une frappe simple, les premiers essais de voix, les premiers chants avec plaisir','Aborder les rythmes du niveau : boléro, hula, valse à la tahitienne, et la marche en découverte','À savoir : plus tard (Intermédiaire, puis Confirmé), tu devras apprendre des chants par cœur. Commence dès maintenant à retenir les premiers'],
       note:'Si la marche ou le placement des doigts n’est pas encore à 100 %, ce n’est pas bloquant : tu les verrouilles en début d’Intermédiaire.',
       ry:[['Boléro','6 chants',6],['Hula','6 chants',6],['Valse','6 chants',6],['Marche','4 chants : on la découvre, sans pression',4]],
@@ -9051,7 +9051,7 @@ body{padding-top:34px;}
     }).join('');
   }
   function onglets(){
-    var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['biblio','Bibliothèque']];
+    var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['outil:lexique-global','Lexique'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(niv:)?(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
       return '<button class="' + (actif ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
@@ -9565,8 +9565,8 @@ body{padding-top:34px;}
   }
   function norm(t){ return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
   function carteNiveau(){
-    var k = nivEleve(); if (!k) return '';
-    return '<div class="sh-note" style="margin:0 0 14px;display:flex;align-items:center;gap:10px;"><div style="flex:1;">Ton niveau : <b>' + NOMS_NIV[k] + '</b></div><button class="sh-btn on" onclick="mfShContinuer()">Continuer là où j’en étais ›</button></div>';
+    var k = nivEleve();
+    return '<div class="sh-note" style="margin:0 0 14px;display:flex;align-items:center;gap:10px;"><div style="flex:1;">' + (k ? 'Ton niveau : <b>' + NOMS_NIV[k] + '</b>' : 'Commence par les <b>Premiers pas</b>') + '</div><button class="sh-btn on" onclick="mfShContinuer()">Continuer là où j’en étais ›</button></div>';
   }
   function retenir(t){ try { localStorage.setItem('mf_test_derniere', t); } catch(e){} }
   window.mfShContinuer = function(){
@@ -9579,15 +9579,15 @@ body{padding-top:34px;}
     if (S.tab === 'accueil') {
       h = '<div class="card-title">🎸 Starter Ukulélé</div>' + carteNiveau()
         + '<div class="sh-sec">📚 Mes niveaux</div>' + niveauxBlocs()
-        + '<p style="font-size:14px;margin:18px 0 10px;">Ici on apprend à la tahitienne, à l\'oreille. Le but : t\'asseoir dans une bringue, sans cahier, et prendre du plaisir.</p>'
+        + '<p style="font-size:14px;margin:18px 0 10px;">Ici on apprend à la tahitienne, à l’oreille. Le but : t’asseoir dans une bringue, sans cahier, et prendre du plaisir.</p>'
         + '<div class="sh-tags"><span class="sh-tag">Plaisir</span><span class="sh-tag">Oreille</span><span class="sh-tag">Bringue</span><span class="sh-tag">Chants de chez nous</span></div>'
         + '<div class="sh-sec">⭐ Espace bonus</div>'
         + '<p style="font-size:14px;margin-bottom:8px;">Les accords et notions que je ne maîtrise pas assez pour te les expliquer vivent ici, avec de bonnes infos.</p>'
-        + '<p style="font-size:12px;color:var(--muted);">Avec l\'abonnement coaching, tu peux avoir un retour personnalisé d\'un professeur du groupe, quand l\'un d\'eux peut t\'accompagner sur le sujet.</p>'
-        + '<div class="sh-sec">🔥 L\'esprit bringue</div><p style="font-size:14px;">Jouer sans cahier, demander à te joindre aux autres, arranger à ton oreille. Reviens sur les chants autant de fois que tu veux.</p>';
+        + '<p style="font-size:12px;color:var(--muted);">Avec l’abonnement coaching, tu peux avoir un retour personnalisé d’un professeur du groupe, quand l’un d’eux peut t’accompagner sur le sujet.</p>'
+        + '<div class="sh-sec">🔥 L’esprit bringue</div><p style="font-size:14px;">Jouer sans cahier, demander à te joindre aux autres, arranger à ton oreille. Reviens sur les chants autant de fois que tu veux.</p>';
     } else if (S.tab === 'pas') {
       var P = NIVD.pas;
-      h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu\'on pose avant le Débutant</div>' + liste(P.crit)
+      h = '<div class="card-title">👣 ' + P.nom + '</div>' + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>' + liste(P.crit)
         + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
         + '<div class="sh-sec">Exercices</div>' + exosHtml() + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Exemples d’enchaînements, d’autres viendront.</p>'
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
@@ -9603,19 +9603,22 @@ body{padding-top:34px;}
     }
     pg.innerHTML = onglets() + '<div class="card card-or">' + h + '</div>';
   }
-  window.mfShOutil = function(id){ stopMetro(); showPage('outils'); setTimeout(function(){ try { showTool(id, document.querySelector('#tool-tabs-all .tool-tab[data-outil="' + id + '"]')); } catch(e){} }, 50); };
+  // Les outils (diagrammes, patterns, métronome, accordeur, lexique) s'ouvrent dans la page Outils de l'espace élève,
+  // avec un bouton « ‹ Retour au Starter » en haut pour revenir là où on était.
+  window.mfShOutil = function(id){
+    stopMetro(); showPage('outils');
+    try {
+      var po = document.getElementById('page-outils'), b = document.getElementById('sh-retour-outils');
+      if (po && !b) { b = document.createElement('button'); b.id = 'sh-retour-outils'; b.className = 'sh-btn on'; b.style.cssText = 'width:100%;margin:0 0 10px;'; b.textContent = '‹ Retour au Starter';
+        b.onclick = function(){ b.remove(); showPage('starterhub'); render(); window.scrollTo(0, 0); }; po.insertBefore(b, po.firstChild); }
+    } catch(e){}
+    setTimeout(function(){ try { showTool(id, document.querySelector('#tool-tabs-all .tool-tab[data-outil="' + id + '"]')); } catch(e){} }, 50);
+  };
   function niveauxBlocs(){
     return bloc('👣', 'Premiers pas', 'Les bases : 4 accords, le métronome, la régularité', 'mfShTab(\'pas\')')
       + bloc('🌱', 'Débutant', 'Accords, rythmes et premiers chants', 'mfShNiv(\'debutant\')')
       + bloc('🌿', 'Intermédiaire', 'Nouveaux rythmes, plusieurs tonalités', 'mfShNiv(\'intermediaire\')')
       + bloc('🌴', 'Confirmé', 'Kaïna, tous les rythmes, chants par cœur', 'mfShNiv(\'confirme\')');
-  }
-  function outilsBlocs(){
-    return bloc('🎸', 'Accordeur', 'Accorder son ukulélé, réglages', 'mfShOutil(\'accordeur\')')
-      + bloc('🎼', 'Tous les diagrammes', 'Le placement des doigts de tous les accords', 'mfShOutil(\'dictionnaire\')')
-      + bloc('🥁', 'Tous les patterns', 'Les frappes de chaque rythme', 'mfShOutil(\'frappes\')')
-      + bloc('🎵', 'Métronome complet', 'Le métronome de l\u2019espace élève', 'mfShOutil(\'metronome\')')
-      + bloc('📖', 'Lexique', 'Les mots utiles', 'mfShOutil(\'lexique-global\')');
   }
   window.mfShTab = function(t){ stopMetro(); if (t.indexOf('outil:') === 0) { mfShOutil(t.slice(6)); return; } if (t === 'biblio') { mfShChants(); return; } if (t === 'suivi') { showPage('suivi'); return; } S.tab = t; render(); window.scrollTo(0, 0); retenir(t); _navPush('starter', t); };
   window.mfShNiv = function(k){ stopMetro(); S.tab = 'niv:' + k; render(); window.scrollTo(0, 0); retenir('niv:' + k); _navPush('starter', 'niv:' + k); };
