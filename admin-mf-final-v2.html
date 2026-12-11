@@ -1960,7 +1960,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
 
 <!-- jsPDF (CDN) — uniquement utilisé pour le générateur de factures -->
 <!-- ══ MF PROGRESSION — noyau commun (identique dans admin / mf-prof / mf-eleve) ══ -->
-<script src="mf-impression.js?v=20261210f"></script>
+<script src="mf-impression.js?v=20261211a"></script>
 <script>
 /* Montants ± : clavier téléphone sans "−" → champ texte + bouton ± ; lecture tolérante (−, espaces, virgule) */
 window.ocLireMontant=function(v){
@@ -9789,6 +9789,11 @@ function imprimerStarterParolesAdmin(chansonId, cid) {
   const aTradJson = !!(ch && !langueManuelle && _mfTradPlat(ch['m-traduction-lignes']).length);
   if (ch && langue !== 'tah' && !aTradJson) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
   if (!avecTrad) { _imprimerStarterParolesAvecTrad(c, cid, null, mode, taille / 100, align, false, '', opts); return; }
+  // Traduction imprimée = champ « Traduction du chant » (texte complet), telle qu'elle est écrite. Sinon : ancienne source (ligne par ligne).
+  if (ch && !cols3) {
+    const frC = _mfTradComplete(ch['m-resume']);
+    if (frC.length) { opts.tradComplete = true; _imprimerAvecChoixPlace(c, cid, frC, mode, taille / 100, align, opts, ''); return; }
+  }
   if (ch) {
     // La traduction imprimée suit la fiche Immersion (celle que voient les élèves) ; le JSON sert si la fiche n'en a pas, ou en 3 colonnes (français et anglais alignés)
     const fr = _mfTradVoixSuivreParoles(_mfTradPlat(((!cols3 && _mfTradTexteImmersion(c.svgImmersion)) || ch['m-traduction-lignes'])), ch);
@@ -9874,9 +9879,9 @@ function buildPanneauBiblioAdmin(c) {
       + _cfSelecteurTonalite(cfCid, _cfTonaliteOrigine(s))
       + mfImpression2PagesHtml('display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--blanc);')
       + (function() {
-          let m = 'auto'; try { m = localStorage.getItem('mfPdfLignes_' + c.id) || 'auto'; } catch(e) {}
+          let m = '2'; try { m = localStorage.getItem('mfPdfLignes_' + c.id) === '1' ? '1' : '2'; } catch(e) {}
           return '<select id="' + cfCid + '-pdfmode" onchange="try{localStorage.setItem(\'mfPdfLignes_' + c.id + '\',this.value)}catch(e){}" title="Mise en page des paroles dans le PDF" style="padding:6px 8px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);border-radius:4px;">'
-            + [['auto','📄 PDF : Auto'],['1','📄 PDF : 1 ligne'],['2','📄 PDF : 2 lignes'],['3','📄 PDF : 3 lignes']].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === m ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+            + [['1','📄 PDF : 1 ligne'],['2','📄 PDF : 2 lignes']].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === m ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
         })()
       + (function() {
           let t = '100', al = '0'; try { t = localStorage.getItem('mfPdfTaille_' + c.id) || '100'; al = localStorage.getItem('mfPdfAlign_' + c.id) || '0'; } catch(e) {}
@@ -9892,10 +9897,10 @@ function buildPanneauBiblioAdmin(c) {
       + (function() {
           const st = 'padding:6px 8px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);border-radius:4px;';
           const lb = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--blanc);';
-          let pl = 'auto'; try { pl = localStorage.getItem('mfPdfPlace_' + c.id) || 'auto'; } catch(e) {}
+          let pl = 'dessous'; try { pl = localStorage.getItem('mfPdfPlace_' + c.id) === 'cote' ? 'cote' : 'dessous'; } catch(e) {}
           const lg = _mfLangueChanson(c), c3 = _mfCols3(c);
-          return '<select id="' + cfCid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" hidden style="display:none;' + st + '">'
-            + [['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === pl ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+          return '<select id="' + cfCid + '-pdfplace" onchange="try{localStorage.setItem(\'mfPdfPlace_' + c.id + '\',this.value)}catch(e){}" title="Où mettre la traduction dans le PDF" style="' + st + '">'
+            + [['dessous','🌐 Traduction dessous'],['cote','🌐 Traduction sur le côté']].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === pl ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
             + '<label title="Affichage 3 colonnes : Māori | English | Français (chants de Rarotonga…)" style="' + lb + '"><input type="checkbox" id="' + cfCid + '-pdfcols3"' + (c3 ? ' checked' : '') + ' onchange="mfChoisirCols3(\'' + c.id + '\',this.checked)"> Affichage 3 colonnes</label>'
             + '<label title="Chanson en français : pas de traduction, paroles pleine page" style="' + lb + '"><input type="checkbox" id="' + cfCid + '-langfr"' + (lg === 'fr' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'fr\',this.checked,\'' + cfCid + '\')"> Chanson en français</label>'
             + '<label title="Chanson en anglais : pas de traduction, paroles pleine page" style="' + lb + '"><input type="checkbox" id="' + cfCid + '-langen"' + (lg === 'en' ? ' checked' : '') + ' onchange="mfChoisirLangue(\'' + c.id + '\',\'en\',this.checked,\'' + cfCid + '\')"> Chanson en anglais</label>';
@@ -12344,7 +12349,7 @@ function mfBiblioInjecter() {
     const c = (S.get('chansons') || []).find(x => String(x.id).replace(/[^a-zA-Z0-9]/g, '') === sid); if (!c || !c.svg) return;
     const g = function (k, def) { try { const v = localStorage.getItem(k + c.id); return v === null ? def : v; } catch (e) { return def; } };
     const set = function (k, v) { try { localStorage.setItem(k + c.id, v); } catch (e) {} };
-    const t = g('mfPdfTaille_', '100'), al = g('mfPdfAlign_', '0'), m = g('mfPdfLignes_', 'auto'), pl = g('mfPdfPlace_', 'auto');
+    const t = g('mfPdfTaille_', '100'), al = g('mfPdfAlign_', '0'), m = (g('mfPdfLignes_', '2') === '1' ? '1' : '2'), pl = (g('mfPdfPlace_', 'dessous') === 'cote' ? 'cote' : 'dessous');
     const on = g('mfPdfTrad_', '1') !== '0';
     const lg = _mfLangueChanson(c), c3 = _mfCols3(c);
     const st = 'padding:6px 8px;background:#222;border:1px solid #555;color:#eee;border-radius:4px;';
@@ -12354,11 +12359,11 @@ function mfBiblioInjecter() {
     d.className = 'mf-admin-print-starter';
     d.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;';
     d.innerHTML = '<label title="Réglage pour TOUTES les chansons (admin seulement) : paroles imprimées sur 2 pages, en gros caractères" style="' + lb + '"><input class="p2" type="checkbox"' + (mfImpression2Pages() ? ' checked' : '') + '> 📄 2 pages (toutes les chansons)</label>'
-      + '<select class="md" title="Mise en page des paroles dans le PDF" style="' + st + '">' + opt([['auto','📄 PDF : Auto'],['1','📄 PDF : 1 ligne'],['2','📄 PDF : 2 lignes'],['3','📄 PDF : 3 lignes']], m) + '</select>'
+      + '<select class="md" title="Mise en page des paroles dans le PDF" style="' + st + '">' + opt([['1','📄 PDF : 1 ligne'],['2','📄 PDF : 2 lignes']], m) + '</select>'
       + '<select class="tl" title="Taille du texte dans le PDF" style="' + st + '">' + opt([['70','Taille −−'],['85','Taille −'],['100','Taille : Auto'],['115','Taille +'],['130','Taille ++'],['150','Taille +++'],['175','Taille ++++']], t) + '</select>'
       + '<label title="Décale tous les accords vers la gauche (−) ou la droite (+) dans le PDF" style="' + lb + '">Accords <input class="al" type="range" min="-12" max="12" step="1" value="' + al + '" style="width:90px;"></label>'
       + '<label title="Mettre l\'encadré de traduction (fiche Immersion) dans le PDF" style="' + lb + '"><input class="tr" type="checkbox"' + (on ? ' checked' : '') + '> 🌐 Traduction</label>'
-      + '<select class="pl" title="Où mettre la traduction dans le PDF" hidden style="display:none;' + st + '">' + opt([['auto','🌐 Traduction : Auto'],['dessous','🌐 Sous la chanson (2 lignes)'],['cote','🌐 Sur le côté']], pl) + '</select>'
+      + '<select class="pl" title="Où mettre la traduction dans le PDF" style="' + st + '">' + opt([['dessous','🌐 Traduction dessous'],['cote','🌐 Traduction sur le côté']], pl) + '</select>'
       + '<label title="Affichage 3 colonnes : Māori | English | Français (chants de Rarotonga…)" style="' + lb + '"><input class="c3" type="checkbox"' + (c3 ? ' checked' : '') + '> Affichage 3 colonnes</label>'
       + '<label title="Chanson en français : pas de traduction, paroles pleine page" style="' + lb + '"><input class="lf" type="checkbox"' + (lg === 'fr' ? ' checked' : '') + '> Chanson en français</label>'
       + '<label title="Chanson en anglais : pas de traduction, paroles pleine page" style="' + lb + '"><input class="le" type="checkbox"' + (lg === 'en' ? ' checked' : '') + '> Chanson en anglais</label>'

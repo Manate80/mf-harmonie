@@ -138,6 +138,8 @@ Refrain: 26,28,30,31,33,35,37,39"></textarea>
       <div class="champ" style="margin-top:6px;">
         <label>Traduction du chant (texte français complet, encadré)</label>
         <textarea id="m-resume" style="min-height:120px;" placeholder="Colle ici la traduction française complète et poétique du chant (pas un résumé) — apparaît dans l'encadré de l'onglet Traduction de la vidéo Immersion."></textarea>
+        <div class="aide-syntaxe">Une ligne de traduction par ligne de paroles, dans le même ordre : la traduction ligne par ligne suit automatiquement.</div>
+        <div id="synchro-trad-statut" style="font-size:11px;margin-top:4px;"></div>
       </div>
 
       <div class="champ">
@@ -1056,6 +1058,39 @@ CHAMPS_BROUILLON.forEach(function(id){
   var el = document.getElementById(id);
   if(el) el.addEventListener('input', _marquerBrouillonModifie);
 });
+
+// ══ Traduction ligne par ligne = copie exacte de la « Traduction du chant » (texte complet) ══
+// Quand la traduction complète est modifiée (texte ou mise en page), la traduction ligne par ligne est refaite :
+// la 1re ligne traduite va avec la 1re ligne de paroles, la 2e avec la 2e, etc. (titres Couplet/Refrain… repris des paroles).
+// Si le nombre de lignes ne correspond pas, rien n'est remplacé et un message l'indique.
+function _lignesParolesPourTrad(){
+  var pv = (document.getElementById('m-paroles-video').value || '').trim();
+  var src = pv || (document.getElementById('parolesInput').value || '').replace(/\[[^\]]*\]/g, '');
+  return src.split('\n').map(function(l){ return l.replace(/\s+/g, ' ').trim(); }).filter(function(l){ return l && !_estLigneMeta(l); });
+}
+function synchroTraductionLignes(){
+  var st = document.getElementById('synchro-trad-statut');
+  var res = (document.getElementById('m-resume').value || '').split('\n').map(function(l){ return l.trim(); })
+    .filter(function(l){ return l && !estEnteteSection(l) && !_estLigneMeta(l); });
+  var par = _lignesParolesPourTrad();
+  var paroles = par.filter(function(l){ return !estEnteteSection(l); });
+  if(!res.length){ if(st) st.textContent = ''; return; }
+  if(!paroles.length){ if(st){ st.style.color = '#e67e22'; st.textContent = '⚠ Paroles vides : traduction ligne par ligne non mise à jour.'; } return; }
+  if(res.length !== paroles.length){
+    if(st){ st.style.color = '#e67e22'; st.textContent = '⚠ Traduction : ' + res.length + ' lignes, paroles : ' + paroles.length + ' lignes. La traduction ligne par ligne n\'est PAS mise à jour (il faut 1 ligne de traduction par ligne de paroles).'; }
+    return;
+  }
+  var k = 0, out = [];
+  par.forEach(function(l){ if(estEnteteSection(l)) out.push(l); else out.push(l + ' => ' + res[k++]); });
+  var champ = document.getElementById('m-traduction-lignes');
+  champ.value = out.join('\n');
+  _marquerBrouillonModifie();
+  if(st){ st.style.color = '#2ecc71'; st.textContent = '✅ Traduction ligne par ligne mise à jour (' + paroles.length + ' lignes).'; }
+}
+(function(){
+  var t = null, el = document.getElementById('m-resume');
+  if(el) el.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(synchroTraductionLignes, 600); });
+})();
 
 // ══ Signature déduite automatiquement du Rythme ══
 // Musicalement, un rythme donné a (presque) toujours le même nombre de temps par mesure : une

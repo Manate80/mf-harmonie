@@ -1,37 +1,12 @@
 // MF Harmonie — Impression des paroles (règle unique, identique pour toutes les chansons, admin et élèves)
+// Mise en page choisie par l'utilisateur, jamais par l'ordinateur : traduction « dessous » (par défaut) ou « sur le côté », paroles sur 1 ou 2 lignes (2 par défaut)
+function _mfPlaceMode(opts, mode) {
+  if (opts.basique) return { opts, mode };
+  return { opts: Object.assign({}, opts, { place: opts.place === 'cote' ? 'cote' : 'dessous' }), mode: mode === '1' ? '1' : '2' };
+}
 function _imprimerAvecChoixPlace(c, cid, trad, mode, facteur, align, opts, raison) {
-  const nb = opts.nbParoles || (trad ? trad.length : 0);
-  // Règle figée : traduction TOUJOURS sous la chanson (jamais sur le côté), quel que soit le réglage enregistré
-  if (!opts.basique) opts = Object.assign({}, opts, { place: 'dessous' });
-  const mesurable = trad && trad.length && !opts.cols3 && nb <= 60;
-  // Sur le côté : une seule colonne de paroles (chaque traduction en face de sa ligne) ; sous la chanson : paroles sur 2 ou 3 lignes côte à côte.
-  // Même règles pour tous les chants : on essaie chaque mise en page et on garde celle qui donne les paroles les plus grandes.
-  // Si l'écart est faible (< 3 %), on garde la première de la liste.
-  const libre = (mode === 'auto' || mode === '1'), pl = opts.place || 'auto';
-  const eCote = { place: 'cote', mode: '1' }; // Sur le côté : toujours 1 colonne de paroles, quel que soit le réglage « lignes » enregistré
-  const eDessous = libre ? [{ place: 'dessous', mode: '2' }, { place: 'dessous', mode: '3' }] : [{ place: 'dessous', mode: mode }];
-  const essais = !mesurable ? [] : pl === 'cote' ? [eCote] : pl === 'dessous' ? eDessous : pl === 'auto' ? [eCote].concat(eDessous) : [];
-  if (essais.length < 2) {
-    const e = essais[0];
-    _imprimerStarterParolesAvecTrad(c, cid, trad, e ? e.mode : mode, facteur, align, true, raison, e ? Object.assign({}, opts, { place: e.place }) : opts);
-    return;
-  }
-  toast('ℹ Calcul de la meilleure mise en page…');
-  let fini = false, meilleur = null;
-  const imprimer = e => {
-    if (fini) return; fini = true; clearTimeout(garde);
-    _imprimerStarterParolesAvecTrad(c, cid, trad, e.mode, facteur, align, true, raison, Object.assign({}, opts, { place: e.place }));
-  };
-  const garde = setTimeout(() => imprimer(meilleur ? meilleur.e : essais[0]), 40000);
-  const suite = k => {
-    if (k >= essais.length) { imprimer(meilleur.e); return; }
-    const e = essais[k];
-    _imprimerStarterParolesAvecTrad(c, cid, trad, e.mode, facteur, align, true, raison, Object.assign({}, opts, { place: e.place, mesure: function(z) {
-      if (!meilleur || z > meilleur.z * 1.03) meilleur = { e: e, z: z };
-      suite(k + 1);
-    } }));
-  };
-  suite(0);
+  const pm = _mfPlaceMode(opts, mode);
+  _imprimerStarterParolesAvecTrad(c, cid, trad, pm.mode, facteur, align, true, raison, pm.opts);
 }
 function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, decalAccords, avecTrad, raisonTrad, opts) {
   opts = opts || {};
@@ -41,11 +16,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   // « 2 lignes » range déjà les paroles en 2 colonnes alignées : le découpage « 2 colonnes par couleur » en plus donnerait 4 colonnes minuscules.
   // On applique donc la même mise en page (traduction sous la chanson, qui suit exactement l'affichage des paroles).
   if (opts.place === 'dessous2') opts = Object.assign({}, opts, { place: 'dessous' });
-  if (!opts.basique && !opts.cols3) opts = Object.assign({}, opts, { place: 'dessous' }); // règle figée : traduction sous la chanson
-  // « Sous la chanson » = paroles toujours en 2 lignes côte à côte, traduction sous chaque colonne (2 colonnes automatiques si la chanson est longue)
-  if (opts.place === 'dessous' && (mode === 'auto' || mode === '1')) mode = '2';
-  // « Sur le côté » : une seule colonne de paroles, pour que chaque traduction reste en face de sa ligne
-  if (opts.place === 'cote' && !opts.basique) mode = '1'; // Sur le côté : toujours 1 colonne de paroles (même si « 2 lignes » ou « 3 lignes » est enregistré pour ce chant)
+  if (!opts.cols3) { const pm = _mfPlaceMode(opts, mode); opts = pm.opts; mode = pm.mode; } // choix de l'utilisateur : dessous / côté, 1 ou 2 lignes
   const esc = t => String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const demi = (typeof cfTransposeDemi !== 'undefined' && cfTransposeDemi[cid]) || (typeof _htmlTransposeState !== 'undefined' && _htmlTransposeState[c.id]) || 0; // tonalité choisie à l'écran
   const htmlTr = transposerHTMLAccords(((!opts.basique && c.svgImpression) ? c.svgImpression : c.svg).trim(), demi);
@@ -129,7 +100,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     + '.mfp-diags{display:flex;flex-wrap:nowrap;justify-content:center;gap:0 8px;margin:2px 0 8px 0;}.mfp-d{text-align:center;zoom:.6;flex:none;}.mfp-dn{font-size:28px;font-weight:600;line-height:1.1;color:#111;width:0;min-width:100%;}'
     + '.mfp-d [style*="background:#FFFFFF"]{background:#333!important;}'
     + '.mfp-main{display:flex;align-items:flex-start;gap:14px;}.mfp-left{flex:1 1 58%;min-width:0;}.mfp-right{flex:0 0 34%;}.mfp-seul .mfp-left{flex:1 1 100%;}'
-    + '.mfp-trad{border:1px solid #444;padding:10px 12px;box-sizing:border-box;}.mfp-fit .mfp-trad{height:0!important;overflow:hidden;padding:0!important;border:0!important;}.mfp-al{position:relative;padding:0!important;}.mfp-al .mfp-tl{position:absolute;left:8px;right:6px;line-height:1.2!important;margin:0;}.mfp-tl{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.9;}.mfp-tsec{margin-top:.45em;}'
+    + '.mfp-trad{border:2px solid #333;border-radius:4px;padding:10px 12px;box-sizing:border-box;}.mfp-fit .mfp-trad{height:0!important;overflow:hidden;padding:0!important;border:0!important;}.mfp-al{position:relative;padding:0!important;}.mfp-al .mfp-tl{position:absolute;left:8px;right:6px;line-height:1.2!important;margin:0;}.mfp-tl{font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.9;}.mfp-tsec{margin-top:.45em;}'
     + '.mfp-r3{display:flex;gap:8px;align-items:flex-start;}.mfp-r3 .mfp-trad{flex:1 1 0;min-width:0;}.mfp-below{margin-top:8px;border-top:1px solid #444;padding-top:6px;font-family:Arial,Helvetica,sans-serif;font-size:14px;}.mfp-below2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;}.mfp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.mfp-col{min-width:0;}.mfp-bl{line-height:1.25;margin:0;}.mfp-bsec{margin-top:.6em;}'
     + '.mfp-left .taille-ctrl,.mfp-left button,.mfp-left select,.mfp-left .btn-fullscreen,.mfp-left .fond-popup,.mfp-left .popup,.mfp-left #pe,.mfp-left .pe-fermer,.mfp-left .sec-metro{display:none!important;}'
     + '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}'
@@ -254,7 +225,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     const tradDessous = blsInit.map(x => x.textContent), tradO = blsInit.map(x => _normT(x.getAttribute('data-o') || ''));
     const joindre = arr => arr.reduce((acc, t, k) => acc + (k ? (/[,;.!?:…]\s*$/.test(arr[k - 1]) ? ' ' : ', ') : '') + t, '');
     const refaireDessous = () => {
-      if (!left || !belInit || !tradDessous.length) return;
+      if (!left || !belInit || !tradDessous.length || opts.tradComplete) return; // traduction complète : imprimée telle qu'elle est écrite
       const soloA = l => { const cl = l.cloneNode(true); cl.querySelectorAll('.ch,.chb,.accord').forEach(x => x.remove()); return !cl.textContent.replace(/[\s .]+/g, ''); };
       const toutes = Array.from(left.querySelectorAll('.ligne')).filter(l => !l.classList.contains('mfp-suite') && !l.querySelector('.ligne') && w.getComputedStyle(l).display !== 'none' && !soloA(l));
       const idx = new Map(); // ligne de paroles → ses traductions (une ou plusieurs)
@@ -643,7 +614,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           return 0;
         })();
         // Les paroles restent prioritaires : la traduction ne dépasse jamais 80 % de leur taille
-        const tradMax = Math.max(9, Math.min(20, tailleParoles ? tailleParoles * 0.8 : 17));
+        const tradMax = Math.max(12, Math.min(20, tailleParoles ? tailleParoles * 0.8 : 17));
         if (opts.aligneLigne && tls.length && lignes.length >= tls.length && !left.querySelector('.paire')) {
           // Chaque ligne chantée reçoit SA traduction (reliée par le texte) ; un refrain répété reprend la même traduction ; les lignes sans traduction (couplets français…) restent vides
           const res = assocLignes(lignes, tls.length), L = [], E = [], vus = new Set();
@@ -690,7 +661,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
           trad.style.marginTop = (lignes.length ? Math.max(0, lignes[0].getBoundingClientRect().top - lr.top) : 0) + 'px';
           // Encadré compact : 13 px au moins si la page le permet (on ne descend en dessous que si la traduction dépasserait de la page)
           // Interligne serré (pas de grands blancs) : l'encadré s'arrête à la fin du texte, le blanc éventuel reste en dessous
-          for (let fs = tradMax; fs >= 8; fs -= 0.5) {
+          for (let fs = tradMax; fs >= 12; fs -= 0.5) { // 12 px minimum : la traduction reste lisible
             tls.forEach(el => { el.style.fontSize = fs + 'px'; el.style.lineHeight = '1.3'; el.style.marginBottom = '1px'; });
             if (page.offsetHeight <= dispo) break;
           }
@@ -777,4 +748,18 @@ function _mfTradTexteImmersion(html) {
     });
     return out.some(l => l.indexOf(' => ') > 0) ? out.join('\n') : '';
   } catch (e) { return ''; }
+}
+
+// Traduction imprimée = champ « Traduction du chant » (texte complet), telle qu'elle est écrite, ligne par ligne du texte.
+// Les titres (Couplet, Refrain, Pont…) ne s'impriment pas : ils donnent la couleur de la partie ; une ligne vide = un petit espace.
+function _mfTradComplete(txt) {
+  const out = []; let sec = '', bloc = 0, vide = false;
+  String(txt || '').split(/\r?\n/).forEach(raw => {
+    const l = raw.trim();
+    if (!l) { vide = true; return; }
+    if (typeof _mfEstEntete === 'function' && _mfEstEntete(l)) { sec = l.replace(/:$/, ''); bloc++; vide = false; return; }
+    if (vide) { bloc++; vide = false; }
+    out.push({ t: l, o: '', sec: sec + '#' + bloc, col: (typeof _mfCouleurSection === 'function' ? _mfCouleurSection(sec) : '#000000'), json: true });
+  });
+  return out;
 }
