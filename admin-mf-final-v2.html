@@ -6303,6 +6303,7 @@ Date : ________________________</div>
       </div>
       <div class="fg"><label>Pays / Commune</label><input id="abo-pays" readonly style="opacity:.7;"></div>
       <div class="fg"><label>Date d'inscription</label><input id="abo-date" readonly style="opacity:.7;"></div>
+      <div class="fg"><label>Niveau Starter (ouvre ce niveau et ceux d'avant)</label><select id="abo-niveau" onchange="aboChangerNiveau(this.value)"><option value="">— Aucun (Premiers pas seulement)</option><option>Premiers pas</option><option>Débutant</option><option>Intermédiaire</option><option>Confirmé</option></select></div>
       <div id="abo-starter-exos" style="margin:12px 0;"></div>
       <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;">
         <button class="btn-grn" id="abo-btn-confirmer" onclick="confirmerAbo()">✅ Confirmer inscription</button>
@@ -7682,8 +7683,17 @@ function ouvrirAbonne(id){
   const btnDesactiver=document.getElementById('abo-btn-desactiver');
   if(a.statut==='actif'){btnConfirmer.style.display='none';btnDesactiver.style.display='inline-block';}
   else{btnConfirmer.style.display='inline-block';btnDesactiver.style.display='none';}
+  const _an=document.getElementById('abo-niveau');if(_an)_an.value=(a.niveau==='Avancé'?'Confirmé':a.niveau)||'';
   try{renderStarterExosEl(a,'abo-starter-exos','abonnes');}catch(e){console.warn('renderStarterExosEl abonné',e);}
   document.getElementById('modal-abo').classList.add('on');
+}
+// Niveau Starter de l'abonné : le même champ « niveau » que la fiche des élèves physiques (lu par la page Starter)
+function aboChangerNiveau(v){
+  if(!aboActif)return;
+  const list=S.get('abonnes');const i=list.findIndex(a=>a.id===aboActif);if(i<0)return;
+  list[i].niveau=v;S.set('abonnes',list);
+  if(window.saveAbonneFirestore&&list[i].identifiant)window.saveAbonneFirestore(list[i].identifiant,{niveau:v});
+  toast(v?'✅ Niveau '+v+' ouvert pour '+(list[i].nom||'l’abonné'):'Niveau retiré : Premiers pas seulement');
 }
 function confirmerAbo(){
   if(!aboActif)return;
