@@ -9577,7 +9577,9 @@ body{padding-top:34px;}
   function render(){
     var h = '';
     if (S.tab === 'accueil') {
-      h = '<div class="card-title">🎸 Starter Ukulélé</div>' + carteNiveau()
+      h = '<div class="card-title">🎸 Starter Ukulélé</div>'
+        + '<p style="font-size:15px;line-height:1.5;margin:0 0 14px;">Pas à pas, entraîne ton oreille, tes yeux et tes changements d’accords, pour jouer à la tahitienne en bringue.</p>'
+        + carteNiveau()
         + '<div class="sh-sec">📚 Mes niveaux</div>' + niveauxBlocs()
         + '<div class="sh-sec">⭐ Espace bonus</div>'
         + '<p style="font-size:14px;margin-bottom:8px;">Des accords et des notions en plus, pour aller plus loin.</p>';
