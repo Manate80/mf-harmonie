@@ -488,6 +488,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         <button class="btn-sm" onclick="mfProgImpOuvrir()" style="margin-bottom:8px;font-size:11px;">📥 Importer les progressions (notes de cours)</button>
         <button class="btn-sm" onclick="verifierTousComptes()" style="margin-bottom:8px;font-size:11px;border-color:rgba(46,204,113,.5);color:#2ecc71;">🩺 Vérifier tous les comptes</button>
         <button class="btn-sm" onclick="mfRangerCodes()" style="margin-bottom:8px;font-size:11px;border-color:rgba(212,175,55,.6);color:var(--orL);">🔐 Ranger les codes dans le coffre</button>
+        <button class="btn-sm" onclick="mfRangerNotesProf()" style="margin-bottom:8px;font-size:11px;border-color:rgba(212,175,55,.6);color:var(--orL);">🔒 Ranger les notes du prof</button>
         <button class="btn-sm" onclick="passerTousElevesCoaching()" style="margin-bottom:8px;font-size:11px;border-color:rgba(155,89,182,.6);color:#b07cc6;">🌍 Passer tous les élèves en Coaching</button>
         <input type="text" id="el-search" placeholder="🔍 Rechercher un élève (nom, identifiant, commune…)" oninput="renderEleves()" style="width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);font-family:inherit;font-size:13px;outline:none;border-radius:4px;margin-bottom:10px;">
         <div id="list-actifs"></div>
@@ -16687,7 +16688,27 @@ window.mfRangerCodes=async function(){
   }
   alert('🔐 Codes rangés dans le coffre\n\n'+copies+' code(s) copié(s) dans le coffre\n'+effaces+' fiche(s) sans code maintenant'+(erreurs.length?'\n\n⚠ '+erreurs.length+' problème(s) :\n'+erreurs.slice(0,15).join('\n'):''));
 };
-window.mfSansCode=function(d){const o=Object.assign({},d||{});delete o.code;delete o.mdp;return o;};
+// 12 déc. 2026 : notes privées du prof déplacées des fiches élèves vers notesprof/{id de l'élève} (illisible par l'élève).
+window.mfRangerNotesProf=async function(){
+  if(!confirm('Ranger les notes privées des profs à part ?\n\nChaque note est copiée dans un rangement que seuls les profs et toi lisez, puis retirée de la fiche de l\'élève.\nÀ faire SEULEMENT après avoir publié la règle « notesprof ».'))return;
+  const {deleteField}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+  let n=0,notes=0,erreurs=[];
+  let sn;try{sn=await getDocs(collection(db,'eleves'));}catch(e){alert('⛔ Lecture des élèves impossible. Rien n\'a été changé.');return;}
+  for(const d of sn.docs){
+    const x=d.data();if(!Array.isArray(x.notesProf))continue;
+    const cle=(x.id!=null)?String(x.id):d.id;
+    try{
+      const ex=await getDocFromServer(doc(db,'notesprof',cle));const deja=ex.exists()?(ex.data().notes||[]):[];
+      const vu={};const toutes=[];deja.concat(x.notesProf).forEach(function(k){const c=(k.d||'')+'|'+(k.t||'');if(!vu[c]){vu[c]=1;toutes.push(k);}});
+      await setDoc(doc(db,'notesprof',cle),{notes:toutes,identifiant:d.id,maj:serverTimestamp()});
+      const v=await getDocFromServer(doc(db,'notesprof',cle));if(!v.exists()||(v.data().notes||[]).length<toutes.length){erreurs.push(d.id+' : copie non vérifiée, fiche gardée');continue;}
+      await setDoc(doc(db,'eleves',d.id),{notesProf:deleteField()},{merge:true});n++;notes+=x.notesProf.length;
+    }catch(e){erreurs.push(d.id+' : '+(e.code||e.message));}
+  }
+  try{const l=JSON.parse(localStorage.getItem('mfhi5_eleves')||'[]');l.forEach(function(e){delete e.notesProf;});localStorage.setItem('mfhi5_eleves',JSON.stringify(l));}catch(e){}
+  alert('🔒 Notes du prof rangées\n\n'+notes+' note(s) de '+n+' élève(s) rangée(s) à part'+(erreurs.length?'\n\n⚠ '+erreurs.length+' problème(s) :\n'+erreurs.slice(0,15).join('\n'):''));
+};
+window.mfSansCode=function(d){const o=Object.assign({},d||{});delete o.code;delete o.mdp;delete o.notesProf;return o;};
 window.saveEleveFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);if(window.mfCodes&&!(await window.mfCodes.ecrire(id,data)))throw new Error('code non rangé dans le coffre (règles « codes » publiées ?)');await setDoc(doc(db,'eleves',id),{...window.mfSansCode(data),updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveEleveFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [eleves] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
 // Comptes de test (Samsung / Apple) : créés une seule fois, actifs, abonné en ligne formule Coaching (accès à tout)
 window.mfCreerComptesTest=async function(){

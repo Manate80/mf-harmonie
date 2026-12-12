@@ -1364,7 +1364,8 @@ window.saveAbonneFirestoreEleve = async function(identifiant, data) {
 // Si l'identifiant change (changement de pseudo), il faut créer le nouveau doc et supprimer l'ancien
 // ══ 12 déc. 2026 : COFFRE DES CODES — le code d'accès n'est plus rangé dans la fiche, mais dans
 // « codes/{identifiant} », que seuls l'admin et le serveur de connexion peuvent lire. ══
-window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; return d; };
+// 12 déc. 2026 : la fiche ne reçoit jamais le code ni les notes privées du prof (rangées dans notesprof/).
+window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; delete d.notesProf; return d; };
 window.mfCodeCoffre = async function(identifiant, code) {
   try { await setDoc(doc(db, 'codes', identifiant), { code: String(code), mdp: String(code), maj: serverTimestamp() }, { merge: true }); return true; }
   catch (e) { console.warn('mfCodeCoffre:', e); return false; }

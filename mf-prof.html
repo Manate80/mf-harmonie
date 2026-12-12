@@ -920,7 +920,8 @@ window.getProfFirestore = async function(identifiant) {
 
 // ══ 12 déc. 2026 : COFFRE DES CODES — le code d'accès n'est plus rangé dans la fiche, mais dans
 // « codes/{identifiant} », que seuls l'admin et le serveur de connexion peuvent lire. ══
-window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; return d; };
+// 12 déc. 2026 : la fiche ne reçoit jamais le code ni les notes privées du prof (rangées dans notesprof/).
+window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; delete d.notesProf; return d; };
 window.mfCodeCoffre = async function(identifiant, code) {
   try { await setDoc(doc(db, 'codes', identifiant), { code: String(code), mdp: String(code), maj: serverTimestamp() }, { merge: true }); return true; }
   catch (e) { console.warn('mfCodeCoffre:', e); return false; }
@@ -933,6 +934,17 @@ window.saveProfFirestoreProf = async function(identifiant, data) {
 };
 
 // Enregistrer les modifications d'un élève faites par son professeur (assignation chanson, rapport, planning)
+// 12 déc. 2026 : notes privées du prof rangées à part (notesprof/{id de l'élève}), lisibles seulement par les profs et l'admin.
+window.mfCleNotesProf = function(el) { return (el && el.id != null) ? String(el.id) : String((el && el.identifiant) || ''); };
+window.mfNotesProfLire = async function(cle) {
+  try { const d = await getDoc(doc(db, 'notesprof', cle)); return d.exists() ? (d.data().notes || []) : []; }
+  catch (e) { console.warn('mfNotesProfLire:', e); return null; }
+};
+window.mfNotesProfAjouter = async function(cle, identifiant, note) {
+  const cur = await window.mfNotesProfLire(cle); if (cur === null) return false;
+  try { await setDoc(doc(db, 'notesprof', cle), { notes: [note].concat(cur).slice(0, 300), identifiant: identifiant || '', maj: serverTimestamp() }); return true; }
+  catch (e) { console.warn('mfNotesProfAjouter:', e); return false; }
+};
 window.saveEleveFirestoreProf = async function(identifiant, data) {
   try {
     await setDoc(doc(db, 'eleves', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
@@ -1281,7 +1293,19 @@ function chargerEleves() {
       '<div class="fiche" data-eleve-id="' + el.id + '">' + buildFiche(el, enVacances, assignees, coursM) + '</div>';
     container.appendChild(card);
     mfProgMount('mfprog-box-' + el.id, el.id, 'edit', el);
+    afficherNotesProf(el);
   });
+}
+function notesProfHtml(liste) {
+  return (liste || []).slice(0, 5).map(n => '<div class="historique-item"><div class="historique-date">' + (n.d || '') + '</div><div class="historique-texte">' + escHtml(n.t || '') + '</div></div>').join('');
+}
+// Notes du rangement à part + anciennes notes encore dans la fiche (avant le rangement par l'admin), sans doublon.
+async function afficherNotesProf(el) {
+  if (!window.mfNotesProfLire) return;
+  const lues = await window.mfNotesProfLire(window.mfCleNotesProf(el)); if (lues === null) return;
+  const vu = {}; const toutes = [];
+  lues.concat(el.notesProf || []).forEach(n => { const k = (n.d || '') + '|' + (n.t || ''); if (!vu[k]) { vu[k] = 1; toutes.push(n); } });
+  const box = document.getElementById('npro-list-' + el.id); if (box) box.innerHTML = notesProfHtml(toutes);
 }
 
 function buildFiche(el, enVacances, assignees, coursM) {
@@ -1343,13 +1367,12 @@ function buildFiche(el, enVacances, assignees, coursM) {
     '</div>';
 
   // NOTES DU PROFESSEUR (privées : jamais affichées à l'élève, aucune notification, aucun cours ajouté)
-  const npro = (el.notesProf || []).slice(0, 5);
   html += '<div class="fiche-section">' +
     '<div class="fiche-label">🔒 Notes du professeur (non visibles par l\'élève)</div>' +
     '<textarea class="fiche-textarea" id="notepro-' + el.id + '" placeholder="Chansons vues, accords, points travaillés… (aucun cours ajouté)"></textarea>' +
     noteProgHtml(el) +
     '<button class="btn-action" onclick="enregistrerNoteProf(' + el.id + ')">💾 Enregistrer la note</button>' +
-    (npro.length ? npro.map(n => '<div class="historique-item"><div class="historique-date">' + (n.d || '') + '</div><div class="historique-texte">' + escHtml(n.t || '') + '</div></div>').join('') : '') +
+    '<div id="npro-list-' + el.id + '">' + notesProfHtml(el.notesProf || []) + '</div>' +
     '</div>';
 
   // HISTORIQUE
@@ -1532,7 +1555,7 @@ function noteProgAjouterRep(id) {
 }
 function noteProgRetirer(id, type, cle) { delete noteProgEtat(id)[type][cle]; noteProgRendu(id); }
 
-function enregistrerNoteProf(eleveId) {
+async function enregistrerNoteProf(eleveId) {
   const ta = document.getElementById('notepro-' + eleveId);
   const txt = ta ? ta.value.trim() : '';
   const np = noteProgEtat(eleveId);
@@ -1554,10 +1577,10 @@ function enregistrerNoteProf(eleveId) {
     patch.suiviProgression = suivi; patch.progression = r.pct;
     texteFinal = (txt ? txt + '\n' : '') + '📈 Progression : ' + lignes.join(' ; ') + ' (' + r.pct + ' %)';
   }
-  const notesProf = (l[i].notesProf || []).slice();
-  notesProf.unshift({ t: texteFinal, d: new Date().toLocaleString('fr-FR') });
-  patch.notesProf = notesProf;
-  sauverEleveChamps(eleveId, patch);
+  const ok = window.mfNotesProfAjouter ? await window.mfNotesProfAjouter(window.mfCleNotesProf(l[i]), l[i].identifiant, { t: texteFinal, d: new Date().toLocaleString('fr-FR') }) : false;
+  if (!ok) { toast('⛔ Note NON enregistrée (connexion ?). Réessayez.'); return; }
+  if (nbProg) sauverEleveChamps(eleveId, patch);
+  afficherNotesProf(S.getArr('eleves').find(e => String(e.id) === String(eleveId)) || l[i]);
   if (ta) ta.value = '';
   NOTEPROG[eleveId] = { comp: {}, rep: {} }; noteProgRendu(eleveId);
   if (nbProg) {
