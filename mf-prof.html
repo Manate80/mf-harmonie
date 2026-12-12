@@ -932,15 +932,23 @@ window.saveEleveFirestoreProf = async function(identifiant, data) {
 };
 
 // Charger les élèves du prof depuis Firestore
-window.getElevesProf = async function(profId) {
+// 12 déc. 2026 : profId peut être rangé en nombre ou en texte, et certains élèves n'ont que le nom
+// ou l'identifiant du prof (champ « prof ») : on cherche les 4 cas. Renvoie null si Firebase ne répond pas.
+window.getElevesProf = async function(prof) {
   try {
     const { getDocs, collection, query, where } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-    const q = query(collection(db, 'eleves'), where('profId', '==', profId));
-    const snapshot = await getDocs(q);
-    const eleves = [];
-    snapshot.forEach(d => eleves.push(d.data()));
+    const p = (prof && typeof prof === 'object') ? prof : { id: prof };
+    const essais = [];
+    if (p.id != null && p.id !== '') { essais.push(['profId', p.id]); if (!isNaN(Number(p.id))) essais.push(['profId', typeof p.id === 'number' ? String(p.id) : Number(p.id)]); }
+    if (p.nom) essais.push(['prof', p.nom]);
+    if (p.identifiant) essais.push(['prof', p.identifiant]);
+    const vus = {}, eleves = [];
+    for (const [champ, val] of essais) {
+      const snap = await getDocs(query(collection(db, 'eleves'), where(champ, '==', val)));
+      snap.forEach(d => { if (!vus[d.id]) { vus[d.id] = 1; eleves.push(d.data()); } });
+    }
     return eleves;
-  } catch(e) { return []; }
+  } catch(e) { console.warn('getElevesProf:', e); return null; }
 };
 
 // Charger config chansons depuis Firestore
@@ -1083,7 +1091,20 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (prof) { profActif = prof; lancerApp(); }
 });
 
+// 12 déc. 2026 : la liste des élèves vient maintenant de Firebase (avant : seulement de la copie
+// laissée dans le navigateur par l'admin, donc vide sur le téléphone d'un prof).
+async function syncElevesProf() {
+  if (!profActif || !window.getElevesProf) return;
+  const recus = await window.getElevesProf(profActif);
+  if (!recus) return; // Firebase injoignable : on garde la copie locale
+  const l = S.getArr('eleves');
+  recus.forEach(e => { const i = l.findIndex(x => x.identifiant === e.identifiant); if (i >= 0) l[i] = Object.assign({}, l[i], e); else l.push(e); });
+  S.set('eleves', l);
+  try { chargerEleves(); } catch(e) {}
+}
+
 function lancerApp() {
+  setTimeout(syncElevesProf, 0);
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').classList.add('on');
   document.getElementById('h-avatar').textContent = ini(profActif.nom || profActif.identifiant);
@@ -1188,7 +1209,7 @@ function getMesEleves() {
   const eleves = S.getArr('eleves');
   return eleves.filter(e =>
     e.actif !== false &&
-    (e.profId === profActif.id || e.prof === profActif.nom || e.prof === profActif.identifiant)
+    ((e.profId != null && profActif.id != null && String(e.profId) === String(profActif.id)) || e.prof === profActif.nom || e.prof === profActif.identifiant)
   );
 }
 
