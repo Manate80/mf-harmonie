@@ -421,7 +421,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
           <div class="form-group"><label>Email</label><input type="email" id="i-email" placeholder="tearii@email.pf"></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Pseudo * (identifiant connexion)</label><input type="text" id="i-pseudo" placeholder="TeariiFa (min 3 car.)"></div>
+          <div class="form-group"><label>Pseudo * (identifiant connexion)</label><input type="text" id="i-pseudo" placeholder="TEARIIFA (3 à 20 : lettres, chiffres, - _)"></div>
           <div class="form-group"><label>Pays *</label>
             <select id="i-pays-select" onchange="majPays()" style="width:100%;padding:10px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);border-radius:4px;font-size:14px;margin-bottom:6px;">
               <option value="">-- Sélectionnez votre pays --</option>
@@ -576,7 +576,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
         <div class="form-group"><label>Email *</label><input type="email" id="prof-email" placeholder="teiva@email.pf"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Pseudo / Identifiant *</label><input type="text" id="prof-pseudo" placeholder="TeivaMF (min 3 car.)"></div>
+        <div class="form-group"><label>Pseudo / Identifiant *</label><input type="text" id="prof-pseudo" placeholder="TEIVAMF (3 à 20 : lettres, chiffres, - _)"></div>
         <div class="form-group"><label>Code d'accès *</label><input type="password" id="prof-code" placeholder="Minimum 4 caractères"></div>
       </div>
       <div class="form-group" style="margin-bottom:16px;"><label>Diplômes et certifications musicales</label><input type="text" id="prof-diplomes" placeholder="Brevet, Conservatoire…"></div>
@@ -1253,7 +1253,8 @@ async function soumettre(){
   if(!email||!email.includes('@')){alert('Veuillez remplir une adresse email valide.');return;}
   if(!tel&&(typeInscription==='domicile'||typeInscription==='promo')){alert('Veuillez remplir votre numéro de téléphone.');return;}
   if(!commune){alert('Veuillez remplir votre pays / île / commune.');return;}
-  if(!pseudo||pseudo.length<3){alert('Veuillez choisir un pseudo (minimum 3 caractères).');return;}
+  pseudo=window.mfPseudoPropre(pseudo).replace(/^(ELE|ABO|PROF)_/,'');
+  if(!window.mfPseudoValide(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
   if(!code||code.length<4){alert('Le code doit faire minimum 4 caractères.');return;}
   if(code!==codeConf){alert('Les deux codes ne correspondent pas.');return;}
   // Identifiant avec préfixe selon le type : ABO_ pour en ligne, ELE_ pour domicile
@@ -1362,9 +1363,13 @@ async function soumettre(){
 function allerEspaceEleve(){window.location.href='mf-eleve.html';}
 function imprimerFiche(){var w=window.open('','_blank');w.document.write('<html><head><title>Fiche MF Harmonie</title></head><body style="font-family:Georgia;padding:40px;"><h1 style="color:#d4af37;">MF Harmonie des Îles</h1><p><b>Nom :</b> '+document.getElementById('confirm-nom').textContent+'</p><p><b>Identifiant :</b> '+document.getElementById('confirm-id').textContent+'</p><p><b>Formule :</b> '+document.getElementById('confirm-formule').textContent+'</p></body></html>');w.print();}
 
+// 12 déc. 2026 : pseudo propre = sans accents, en majuscules, espaces → _ ; seulement A-Z, 0-9, - et _ ; 3 à 20 caractères.
+window.mfPseudoPropre=function(p){return String(p||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'_').toUpperCase();};
+window.mfPseudoValide=function(p){return /^[A-Z0-9_-]{3,20}$/.test(p);};
+window.MF_PSEUDO_AIDE='Pseudo : 3 à 20 caractères, seulement des lettres sans accent, des chiffres, - ou _ (pas d\'autre symbole).';
 // ════ CONNEXION UNIQUE ════
 async function seConnecter(){
-  var id=(document.getElementById('conn-id').value||'').trim().toUpperCase();
+  var id=window.mfPseudoPropre(document.getElementById('conn-id').value);
   var code=(document.getElementById('conn-code').value||'').trim();
   document.getElementById('conn-err').style.display='none';
   document.getElementById('conn-pending').style.display='none';
@@ -1465,7 +1470,8 @@ async function soumettreProf(){
   var message=(document.getElementById('prof-message').value||'').trim();
   if(!prenom||!nom){alert('Veuillez remplir prénom et nom.');return;}
   if(!tel){alert('Veuillez remplir votre téléphone.');return;}
-  if(!pseudo||pseudo.length<3){alert('Veuillez choisir un pseudo (min 3 car.)');return;}
+  pseudo=window.mfPseudoPropre(pseudo).replace(/^(ELE|ABO|PROF)_/,'');
+  if(!window.mfPseudoValide(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
   if(!code||code.length<4){alert('Le code doit faire minimum 4 caractères.');return;}
   var identifiant='PROF_'+pseudo.replace(/\s+/g,'_').toUpperCase();
   var doublon=false;

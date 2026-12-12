@@ -7901,15 +7901,16 @@ async function sauvegarderInfos() {
   const tel = (document.getElementById('c-tel').value || '').trim();
   const email = (document.getElementById('c-email').value || '').trim();
   const commune = (document.getElementById('c-commune').value || '').trim();
-  if (!pseudo || pseudo.length < 3) { toast('⚠ Le pseudo doit faire minimum 3 caractères'); return; }
-  if (pseudo.length > 30 || !/^[A-Za-z0-9À-ÿ _\-]+$/.test(pseudo)) { toast('⚠ Pseudo : lettres, chiffres, espace, _ ou - (30 max)'); return; }
   const estAbonne = eleveActif.typeInscription === 'en-ligne';
   const col = estAbonne ? 'abonnes' : 'eleves';
   const prefixe = estAbonne ? 'ABO_' : 'ELE_';
   const ancienId = eleveActif.identifiant;
   // Le nouvel identifiant garde le début de l'ancien (ELE_ ou ABO_) : la fiche reste dans la même collection.
   const prefixeId = /^ABO_/.test(ancienId) ? 'ABO_' : /^ELE_/.test(ancienId) ? 'ELE_' : prefixe;
-  const newId = prefixeId + pseudo.replace(/^(ELE|ABO|PROF)_/i, '').replace(/\s+/g, '_').toUpperCase();
+  // 12 déc. 2026 : pseudo propre (sans accents, A-Z 0-9 - _, 3 à 20) ; un ancien identifiant gardé tel quel reste accepté.
+  const pseudoP = String(pseudo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase().replace(/^(ELE|ABO|PROF)_/, '');
+  const newId = prefixeId + pseudoP;
+  if (newId !== ancienId && !/^[A-Z0-9_-]{3,20}$/.test(pseudoP)) { toast('⚠ Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, - ou _'); return; }
   const liste = LS.getArr(col);
   const i = liste.findIndex(e => e.identifiant === ancienId);
   if (i < 0) { toast('Erreur : compte introuvable'); return; }

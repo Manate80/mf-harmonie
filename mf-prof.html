@@ -1015,7 +1015,7 @@ function getAudioCtx() {
 
 // ══ LOGIN ══
 async function seConnecter() {
-  let id = (document.getElementById('l-id').value || '').trim().toUpperCase();
+  let id = String(document.getElementById('l-id').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase();
   if (id && !/^PROF_/.test(id)) id = 'PROF_' + id.replace(/^(ELE|ABO)_/, '').replace(/\s+/g, '_'); // 12 déc. 2026 : « PROF_ » facultatif
   const code = (document.getElementById('l-code').value || '').trim();
   document.getElementById('login-err').style.display = 'none';
