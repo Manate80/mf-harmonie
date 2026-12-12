@@ -542,6 +542,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
     <div style="font-size:3rem;text-align:center;margin-bottom:16px;">🌺</div>
     <div class="connexion-titre">Espace Membres</div>
     <div class="connexion-sub">Entrez votre identifiant et votre code d'accès.<br>Élèves et abonnés — connectez-vous ici.</div>
+    <div id="conn-deja" style="display:none;"></div>
     <div class="connexion-card">
       <label class="conn-label">Identifiant</label>
       <input type="text" class="conn-input" id="conn-id" placeholder="ELE_PSEUDO ou ABO_PSEUDO" autocomplete="username" autocapitalize="characters">
@@ -970,6 +971,24 @@ function showPage(id) {
   if(nt)nt.classList.add('active');if(bt)bt.classList.add('active');
   window.scrollTo(0,0);
   if(id==='tarifs')chargerTarifs();
+  if(id==='connexion')afficherDejaConnecte();
+}
+
+// 12 déc. 2026 : déjà connecté sur cet appareil ? Encadré « Entrer dans mon espace » (ou « Changer de compte »).
+function afficherDejaConnecte(){
+  var box=document.getElementById('conn-deja');if(!box)return;
+  function lire(k){try{return (JSON.parse(localStorage.getItem(k)||'{}')||{}).identifiant||'';}catch(e){return '';}}
+  function nomDe(id,cols){for(var i=0;i<cols.length;i++){try{var l=JSON.parse(localStorage.getItem('mfhi5_'+cols[i])||'[]');var x=l.find(function(e){return e&&e.identifiant===id;});if(x&&x.pseudo)return x.pseudo;}catch(e){}}return id.replace(/^(ELE|ABO|PROF)_/,'');}
+  function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  var comptes=[];
+  var e=lire('mfhi5_session');if(e)comptes.push({nom:nomDe(e,['eleves','abonnes']),page:'mf-eleve.html',type:/^ABO_/.test(e)?'Abonné':'Élève'});
+  var p=lire('mfhi5_prof_session');if(p)comptes.push({nom:nomDe(p,['profs']),page:'mf-prof.html',type:'Prof'});
+  if(!comptes.length){box.style.display='none';box.innerHTML='';return;}
+  box.innerHTML='<div class="connexion-card" style="margin-bottom:16px;border-color:var(--or);text-align:center;">'
+    +comptes.map(function(c){return '<div style="margin-bottom:12px;">Tu es déjà connecté : <strong style="color:var(--or);">'+esc(c.nom)+'</strong> <span style="opacity:.7;font-size:.85em;">('+c.type+')</span></div>'
+      +'<button class="conn-btn" style="margin-bottom:10px;" onclick="location.href=\''+c.page+'\'">Entrer dans mon espace</button>';}).join('')
+    +'<button class="conn-creer" onclick="document.getElementById(\'conn-deja\').style.display=\'none\'">Changer de compte</button></div>';
+  box.style.display='block';
 }
 
 // ════ TARIFS ════
