@@ -1279,8 +1279,10 @@ window.mfIdentifiantLibre = async function(newId, ancienId) {
     if (newId === ancienId) return true;
     const fs = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
     for (const col of ['eleves', 'abonnes']) {
-      const d = await getDoc(doc(db, col, newId));
-      if (d.exists()) return false;
+      // 12 déc. 2026 : avec les nouvelles règles, la fiche d'un autre est illisible ; c'est alors
+      // la création de la nouvelle fiche qui dira si l'identifiant est pris.
+      try { const d = await getDoc(doc(db, col, newId)); if (d.exists()) return false; }
+      catch (e) { if (!(e && e.code === 'permission-denied')) throw e; }
     }
     const q = await getDocs(fs.query(collection(db, 'profs'), fs.where('identifiant', '==', newId)));
     if (!q.empty) return false;
@@ -1361,12 +1363,27 @@ window.saveAbonneFirestoreEleve = async function(identifiant, data) {
 
 // Si l'identifiant change (changement de pseudo), il faut créer le nouveau doc et supprimer l'ancien
 window.renommerCompteFirestore = async function(ancienId, nouvelId, data, estAbonne) {
-  try {
-    const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-    const col = estAbonne ? 'abonnes' : 'eleves';
-    await setDoc(doc(db, col, nouvelId), {...data, updatedAt: serverTimestamp()}, {merge: true});
-    if (ancienId !== nouvelId) await deleteDoc(doc(db, col, ancienId));
-  } catch(e) { console.warn('renommerCompteFirestore:', e); }
+  // Renvoie true, 'pris' (identifiant déjà utilisé) ou 'erreur'.
+  const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+  const col = /^ABO_/.test(ancienId) ? 'abonnes' : /^ELE_/.test(ancienId) ? 'eleves' : (estAbonne ? 'abonnes' : 'eleves');
+  if (ancienId === nouvelId) {
+    try { await setDoc(doc(db, col, nouvelId), {...data, updatedAt: serverTimestamp()}, {merge: true}); }
+    catch (e) { console.warn('renommerCompteFirestore:', e); }
+    return true;
+  }
+  // 12 déc. 2026 : changement d'identifiant permis par les nouvelles règles — l'élève recopie SA fiche
+  // (relue sur Firebase, même statut) sous le nouveau nom, marque l'ancienne, l'efface, puis reprend un badge.
+  let fiche = null;
+  try { const s = await getDoc(doc(db, col, ancienId)); fiche = s.exists() ? s.data() : null; } catch (e) {}
+  if (!fiche) return 'erreur';
+  const nouvelle = { ...fiche, ...data, identifiant: nouvelId, ancienIdentifiant: ancienId, updatedAt: serverTimestamp() };
+  delete nouvelle.renommeEn;
+  try { await setDoc(doc(db, col, nouvelId), nouvelle); }
+  catch (e) { console.warn('renommerCompteFirestore:', e); return (e && e.code === 'permission-denied') ? 'pris' : 'erreur'; }
+  try { await setDoc(doc(db, col, ancienId), { renommeEn: nouvelId }, { merge: true }); await deleteDoc(doc(db, col, ancienId)); }
+  catch (e) { console.warn('renommerCompteFirestore (ancienne fiche):', e); }
+  try { if (window.mfBadgeAuto) await window.mfBadgeAuto(nouvelId, [nouvelle.code, nouvelle.mdp]); } catch (e) {}
+  return true;
 };
 
 // Enregistrer une vidéo témoignage envoyée par un abonné/élève
@@ -7559,7 +7576,9 @@ async function sauvegarderInfos() {
   const col = estAbonne ? 'abonnes' : 'eleves';
   const prefixe = estAbonne ? 'ABO_' : 'ELE_';
   const ancienId = eleveActif.identifiant;
-  const newId = prefixe + pseudo.replace(/\s+/g, '_').toUpperCase();
+  // Le nouvel identifiant garde le début de l'ancien (ELE_ ou ABO_) : la fiche reste dans la même collection.
+  const prefixeId = /^ABO_/.test(ancienId) ? 'ABO_' : /^ELE_/.test(ancienId) ? 'ELE_' : prefixe;
+  const newId = prefixeId + pseudo.replace(/\s+/g, '_').toUpperCase();
   const liste = LS.getArr(col);
   const i = liste.findIndex(e => e.identifiant === ancienId);
   if (i < 0) { toast('Erreur : compte introuvable'); return; }
@@ -7569,6 +7588,12 @@ async function sauvegarderInfos() {
     const libre = window.mfIdentifiantLibre ? await window.mfIdentifiantLibre(newId, ancienId) : null;
     if (libre === false) { toast('⚠ Cet identifiant est déjà utilisé, choisissez-en un autre'); return; }
     if (libre === null) { toast('⚠ Vérification impossible (connexion). Réessayez dans un instant.'); return; }
+    // 12 déc. 2026 : la fiche est d'abord renommée sur Firebase ; si c'est refusé, rien ne change sur l'appareil.
+    if (window.renommerCompteFirestore) {
+      const r = await window.renommerCompteFirestore(ancienId, newId, { pseudo: pseudo, nom: nom || eleveActif.nom, tel: tel, mail: email, email: email, adresse: commune }, estAbonne);
+      if (r === 'pris') { toast('⚠ Cet identifiant est déjà utilisé, choisissez-en un autre'); return; }
+      if (r !== true) { toast('⚠ Changement impossible pour le moment (connexion). Réessayez dans un instant.'); return; }
+    }
   }
   liste[i].pseudo = pseudo; liste[i].identifiant = newId; liste[i].nom = nom || liste[i].nom;
   liste[i].tel = tel; liste[i].mail = email; liste[i].email = email; liste[i].adresse = commune;
@@ -7576,7 +7601,7 @@ async function sauvegarderInfos() {
   eleveActif = liste[i];
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: newId }));
   // Propager vers Firestore — gère aussi le cas où l'identifiant change (renommage du doc)
-  if (window.renommerCompteFirestore) {
+  if (newId === ancienId && window.renommerCompteFirestore) {
     window.renommerCompteFirestore(ancienId, newId, eleveActif, estAbonne);
   }
   // Mettre à jour affichage

@@ -898,7 +898,7 @@ window.sauvegarderEleveFirestore = async function(eleve) {
     await setDoc(doc(db,'eleves',eleve.identifiant),{...eleve,dateCreation:serverTimestamp()});
     await addDoc(collection(db,'notifications'),{nom:eleve.nom,identifiant:eleve.identifiant,formule:eleve.formule,type:eleve.typeInscription,needsValidation:eleve.statut!=='Actif',date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
-  } catch(e){console.error('Firestore élève:',e);return false;}
+  } catch(e){console.error('Firestore élève:',e);return (e&&e.code==='permission-denied')?'pris':false;}
 };
 
 window.sauvegarderAbonneFirestore = async function(abonne) {
@@ -906,7 +906,7 @@ window.sauvegarderAbonneFirestore = async function(abonne) {
     await setDoc(doc(db,'abonnes',abonne.identifiant),{...abonne,dateCreation:serverTimestamp()});
     await addDoc(collection(db,'notifications'),{nom:abonne.nom,identifiant:abonne.identifiant,formule:abonne.formule,type:'abonne-en-ligne',needsValidation:false,date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
-  } catch(e){console.error('Firestore abonné:',e);return false;}
+  } catch(e){console.error('Firestore abonné:',e);return (e&&e.code==='permission-denied')?'pris':false;}
 };
 
 window.sauvegarderProfFirestore = async function(prof) {
@@ -914,9 +914,11 @@ window.sauvegarderProfFirestore = async function(prof) {
     await setDoc(doc(db,'profs',prof.identifiant),{...prof,dateCreation:serverTimestamp()});
     await addDoc(collection(db,'notifications'),{nom:prof.nom,identifiant:prof.identifiant,type:'professeur',formule:'Candidature professeur',needsValidation:true,date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
-  } catch(e){console.error('Firestore prof:',e);return false;}
+  } catch(e){console.error('Firestore prof:',e);return (e&&e.code==='permission-denied')?'pris':false;}
 };
 
+// 12 déc. 2026 : inscription refusée par Firebase = pseudo déjà pris (avec les nouvelles règles, la fiche d'un autre est illisible).
+window._mfPseudoPris = function(btn,txt){alert('Ce pseudo est déjà utilisé. Veuillez en choisir un autre.');if(btn){btn.disabled=false;btn.textContent=txt;}};
 window.verifierDoublon = async function(identifiant,col) {
   try{const s=await getDoc(doc(db,col,identifiant));return s.exists();}
   catch(e){const d=JSON.parse(localStorage.getItem('mfhi5_'+col)||'[]');return d.some(x=>x.identifiant===identifiant);}
@@ -1263,7 +1265,7 @@ async function soumettre(){
       niveau:document.getElementById('i-niveau').value,
       progression:0,chansons:[]
     };
-    if(window.sauvegarderAbonneFirestore)await window.sauvegarderAbonneFirestore(abonneData);
+    if(window.sauvegarderAbonneFirestore&&(await window.sauvegarderAbonneFirestore(abonneData))==='pris'){window._mfPseudoPris(btn,'Envoyer ma demande d\'inscription ✦');return;}
     var abonnes=JSON.parse(localStorage.getItem('mfhi5_abonnes')||'[]');
     abonnes.push(abonneData);
     localStorage.setItem('mfhi5_abonnes',JSON.stringify(abonnes));
@@ -1280,7 +1282,7 @@ async function soumettre(){
       dateInscription:new Date().toLocaleDateString('fr-FR'),
       progression:0,parcours:[],chansons:[],notes:[]
     };
-    if(window.sauvegarderEleveFirestore)await window.sauvegarderEleveFirestore(eleveData);
+    if(window.sauvegarderEleveFirestore&&(await window.sauvegarderEleveFirestore(eleveData))==='pris'){window._mfPseudoPris(btn,'Envoyer ma demande d\'inscription ✦');return;}
     var eleves=JSON.parse(localStorage.getItem('mfhi5_eleves')||'[]');
     eleves.push(eleveData);
     localStorage.setItem('mfhi5_eleves',JSON.stringify(eleves));
@@ -1417,7 +1419,7 @@ async function soumettreProf(){
   else{var p=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');doublon=p.some(x=>x.identifiant===identifiant);}
   if(doublon){alert('Ce pseudo est déjà utilisé. Choisissez-en un autre.');return;}
   var profData={id:Date.now(),nom:prenom+' '+nom,prenom:prenom,actif:true,statut:'En attente de validation',inscritVia:'site',identifiant:identifiant,pseudo:pseudo,mdp:code,code:code,tel:tel,mail:email,adresse:commune,diplomes:diplomes,message:message,sal:10000,zone:'Tahiti',dateInscription:new Date().toLocaleDateString('fr-FR')};
-  if(window.sauvegarderProfFirestore)await window.sauvegarderProfFirestore(profData);
+  if(window.sauvegarderProfFirestore&&(await window.sauvegarderProfFirestore(profData))==='pris'){window._mfPseudoPris(null);return;}
   var profs=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');profs.push(profData);localStorage.setItem('mfhi5_profs',JSON.stringify(profs));
   document.getElementById('candid-form').style.display='none';
   document.getElementById('prof-confirm-id').textContent=identifiant;
