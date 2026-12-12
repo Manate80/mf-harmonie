@@ -517,7 +517,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
           <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
             <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--or);font-weight:700;margin-bottom:10px;">🔐 Identifiants de connexion</div>
             <div class="row2">
-              <div class="fg"><label>Pseudo * <span style="color:var(--muted);font-size:10px;">(min 3 car.)</span></label><input id="f-pseudo" placeholder="TeariiFen" required autocomplete="off"></div>
+              <div class="fg"><label>Pseudo * <span style="color:var(--muted);font-size:10px;">(3 à 20 car., l'élève le tape exactement)</span></label><input id="f-pseudo" placeholder="TeariiFen" required autocomplete="off"></div>
               <div class="fg"><label>Code d'accès * <span style="color:var(--muted);font-size:10px;">(min 4 car.)</span></label><input id="f-code" type="password" placeholder="••••" required autocomplete="new-password"></div>
             </div>
             <div class="fg"><label>Confirmation du code *</label><input id="f-code2" type="password" placeholder="Répéter le code" required autocomplete="new-password"></div>
@@ -634,7 +634,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
           <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--or);font-weight:700;margin-bottom:10px;">🔐 Identifiants de connexion</div>
           <div class="row2">
-            <div class="fg"><label>Pseudo * <span style="color:var(--muted);font-size:10px;">(min 3 car.)</span></label><input id="a-pseudo" placeholder="HinaTahiti" required autocomplete="off"></div>
+            <div class="fg"><label>Pseudo * <span style="color:var(--muted);font-size:10px;">(3 à 20 car., l'abonné le tape exactement)</span></label><input id="a-pseudo" placeholder="HinaTahiti" required autocomplete="off"></div>
             <div class="fg"><label>Code d'accès * <span style="color:var(--muted);font-size:10px;">(min 4 car.)</span></label><input id="a-code" type="password" placeholder="••••" required autocomplete="new-password"></div>
           </div>
           <div class="fg"><label>Confirmation du code *</label><input id="a-code2" type="password" placeholder="Répéter le code" required autocomplete="new-password"></div>
@@ -678,7 +678,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
             <div class="fg"><label>Rétribution (XPF/élève)</label><input id="p-sal" type="number" placeholder="10000"></div>
           </div>
           <div class="row2">
-            <div class="fg"><label>Pseudo / Identifiant *</label><input id="p-pseudo" placeholder="MoanaMF (min 3 car.)"></div>
+            <div class="fg"><label>Pseudo / Identifiant *</label><input id="p-pseudo" placeholder="MoanaMF (3 à 20 car., tapé exactement)"></div>
             <div class="fg"><label>Code d'accès *</label><input id="p-code" type="password" placeholder="Min 4 car."></div>
           </div>
           <div class="fg"><label>Zone <span style="color:var(--muted);font-size:10px;">(saisie libre)</span></label>
@@ -6175,7 +6175,7 @@ Date : ________________________</div>
         <div style="border-top:1px solid var(--border);padding-top:14px;margin:4px 0 10px;">
           <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Modifier l'identifiant (contrôle des doublons inclus)</div>
           <div style="display:flex;gap:8px;margin-bottom:8px;">
-            <input type="text" id="nouvel-identifiant" placeholder="Nouvel identifiant (ex : ELE_MIREILLE)" style="flex:1;padding:8px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);font-family:inherit;outline:none;text-transform:uppercase;">
+            <input type="text" id="nouvel-identifiant" placeholder="Nouveau pseudo, écrit exactement (ex : Mireille)" autocapitalize="none" autocorrect="off" spellcheck="false" style="flex:1;padding:8px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);font-family:inherit;outline:none;">
             <button class="btn-sm" onclick="changerIdentifiantEleve()">✏️ Changer</button>
           </div>
         </div>
@@ -7031,7 +7031,7 @@ async function addEleve(){
   const date=document.getElementById('f-date').value;
   const jour=document.getElementById('f-jour').value;
   const heure=document.getElementById('f-heure').value;
-  const pseudo=(document.getElementById('f-pseudo').value||'').trim();
+  const pseudo=mfPseudoNet(document.getElementById('f-pseudo').value);
   const code=(document.getElementById('f-code').value||'').trim();
   const code2=(document.getElementById('f-code2').value||'').trim();
   // Validation champs obligatoires
@@ -7049,15 +7049,14 @@ async function addEleve(){
   // Vérification doublons pseudo/code dans la liste locale + Firestore
   const eleves=S.get('eleves');
   const abonnes=S.get('abonnes');
-  const pseudoUpper=pseudo.toUpperCase();
-  if(eleves.find(e=>e.pseudo&&e.pseudo.toUpperCase()===pseudoUpper)){toast('⚠ Ce pseudo est déjà utilisé');return;}
-  if(abonnes.find(a=>a.pseudo&&a.pseudo.toUpperCase()===pseudoUpper)){toast('⚠ Ce pseudo est déjà utilisé');return;}
-  const id='ELE_'+pseudo.replace(/\s+/g,'_').toUpperCase();
+  if(!mfPseudoValide(pseudo)){toast('⚠ Pseudo : 3 à 20 caractères, tous les symboles sauf « / »');return;}
+  if(mfNomPris(mfPseudoPropre(pseudo))){toast('⚠ Ce pseudo est déjà utilisé');return;}
+  const id='ELE_'+mfPseudoPropre(pseudo);
   if(eleves.find(e=>e.identifiant===id)||abonnes.find(a=>a.identifiant===id)){toast('⚠ Identifiant '+id+' déjà utilisé — choisissez un autre pseudo');return;}
   const tarifReel=parseFloat(paiement)||14000;
   const nouvelEleve={
     id:Date.now(),nom,actif:true,statut:'Actif',identifiant:id,
-    pseudo,code,mdp:code,
+    pseudo,pseudoExact:true,code,mdp:code,
     tel,mail,adresse,
     paiement:tarifReel,
     tarifPromo:tarifReel,  // verrouillé — jamais écrasé par recalcul
@@ -7442,26 +7441,33 @@ async function mfAccesReel(el){
   if(r.actif===false)pb.push('compte désactivé');
   z.innerHTML=(pb.length?'⚠':'✅')+' <b>Accès réel :</b> identifiant <b style="color:var(--orL);">'+mfEscA(r.identifiant||el.identifiant)+'</b> · code <b style="color:var(--orL);">'+mfEscA(codeFS||'—')+'</b> · formule '+mfEscA(r.formule||'—')+(pb.length?'<br><span style="color:#e67e22;">'+pb.join(' · ')+'</span>':'<br><span style="color:#2ecc71;">Identique à Firebase : l\'élève peut se connecter avec ces accès.</span>');
 }
+// 12 déc. 2026 : règle du pseudo (comme le site). Tous les symboles sauf « / » ; 3 à 20 caractères ; ’ = ' ; espaces en trop retirés.
+// L'identifiant (ELE_/ABO_/PROF_ + pseudo sans accents en majuscules) sert au rangement ; l'élève tape son pseudo exactement (pseudoExact).
+function mfPseudoNet(p){return String(p||'').replace(/[’‘ʼ`´]/g,"'").trim().replace(/\s+/g,' ').replace(/^(ELE|ABO|PROF)_/i,'');}
+function mfPseudoPropre(p){return mfPseudoNet(p).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ /g,'_').toUpperCase();}
+function mfPseudoValide(p){p=mfPseudoNet(p);return p.length>=3&&p.length<=20&&p.indexOf('/')<0;}
+// Nom déjà pris sous un autre préfixe (ELE_X, ABO_X, PROF_X) ? (copie locale de l'admin)
+function mfNomPris(base,sauf){var ids=['ELE_'+base,'ABO_'+base,'PROF_'+base];return [].concat(S.get('eleves')||[],S.get('abonnes')||[],S.get('profs')||[]).some(function(e){return e&&ids.indexOf(e.identifiant)>=0&&e.identifiant!==sauf;});}
 async function changerIdentifiantEleve(){
   var inp=document.getElementById('nouvel-identifiant'); if(!inp)return;
-  var nv=(inp.value||'').trim().toUpperCase().replace(/\s+/g,'_');
-  if(!nv){toast('⚠ Saisissez le nouvel identifiant');return;}
-  if(!/^[A-Z0-9_\-]{3,30}$/.test(nv)){toast('⚠ Identifiant : lettres, chiffres, _ ou - (3 à 30)');return;}
-  if(nv.indexOf('ELE_')!==0)nv='ELE_'+nv;
+  var pseudoNv=mfPseudoNet(inp.value);
+  if(!pseudoNv){toast('⚠ Saisissez le nouveau pseudo');return;}
+  if(!mfPseudoValide(pseudoNv)){toast('⚠ Pseudo : 3 à 20 caractères, tous les symboles sauf « / »');return;}
+  var nv='ELE_'+mfPseudoPropre(pseudoNv);
   var eleves=S.get('eleves'),i=eleves.findIndex(function(e){return e.id===elActif;}); if(i<0)return;
   var ancien=eleves[i].identifiant;
-  if(nv===ancien){toast('Identifiant inchangé');return;}
-  var loc=[].concat(S.get('eleves'),S.get('abonnes')||[],S.get('profs')||[]);
-  if(loc.some(function(e){return e.identifiant===nv;})){toast('⛔ Cet identifiant existe déjà');return;}
+  if(nv===ancien&&pseudoNv===eleves[i].pseudo){toast('Identifiant inchangé');return;}
+  if(nv!==ancien&&mfNomPris(mfPseudoPropre(pseudoNv),ancien)){toast('⛔ Ce pseudo est déjà utilisé');return;}
   if(!window.mfAdminFS){toast('⚠ Firebase pas prêt');return;}
-  if(!confirm('Changer l\'identifiant de '+eleves[i].nom+' ?\n'+ancien+' → '+nv+'\nL\'élève devra se connecter avec le nouveau.'))return;
-  var data=Object.assign({},eleves[i],{identifiant:nv,pseudo:nv.replace(/^ELE_/,'')});
-  var r=await window.mfAdminFS.renommer('eleves',ancien,nv,data);
+  if(!confirm('Changer le pseudo de '+eleves[i].nom+' ?\n'+(eleves[i].pseudo||ancien)+' → '+pseudoNv+'\nL\'élève devra taper exactement : '+pseudoNv))return;
+  var data=Object.assign({},eleves[i],{identifiant:nv,pseudo:pseudoNv,pseudoExact:true});
+  var r=nv===ancien?{ok:await window.saveEleveFirestore(nv,data)}:await window.mfAdminFS.renommer('eleves',ancien,nv,data);
+  if(r.ok===false&&!r.err)r.err='enregistrement refusé';
   if(!r.ok){toast('⛔ '+r.err);return;}
   eleves[i]=data;S.set('eleves',eleves);
   document.getElementById('mel-code-val').textContent=nv;inp.value='';
-  log('Identifiant changé : '+ancien+' → '+nv);
-  toast('✅ Identifiant changé : '+nv);
+  log('Pseudo changé : '+ancien+' → '+nv+' (à taper : '+pseudoNv+')');
+  toast('✅ Pseudo changé : '+pseudoNv);
   mfAccesReel(data);
   if(typeof renderEleves==='function')renderEleves();
 }
@@ -7524,7 +7530,7 @@ async function addAbonne(){
   const formule=document.getElementById('a-formule').value;
   const pays=document.getElementById('a-pays').value.trim();
   const date=document.getElementById('a-date').value;
-  const pseudo=(document.getElementById('a-pseudo').value||'').trim();
+  const pseudo=mfPseudoNet(document.getElementById('a-pseudo').value);
   const code=(document.getElementById('a-code').value||'').trim();
   const code2=(document.getElementById('a-code2').value||'').trim();
   const essaiCoche=document.getElementById('a-essai')?document.getElementById('a-essai').checked:false;
@@ -7543,16 +7549,15 @@ async function addAbonne(){
   // Vérification doublons
   const list=S.get('abonnes');
   const eleves=S.get('eleves');
-  const pseudoUpper=pseudo.toUpperCase();
-  if(list.find(a=>a.pseudo&&a.pseudo.toUpperCase()===pseudoUpper)){toast('⚠ Ce pseudo est déjà utilisé');return;}
-  if(eleves.find(e=>e.pseudo&&e.pseudo.toUpperCase()===pseudoUpper)){toast('⚠ Ce pseudo est déjà utilisé');return;}
+  if(!mfPseudoValide(pseudo)){toast('⚠ Pseudo : 3 à 20 caractères, tous les symboles sauf « / »');return;}
+  if(mfNomPris(mfPseudoPropre(pseudo))){toast('⚠ Ce pseudo est déjà utilisé');return;}
   if(list.find(a=>a.email&&a.email.toLowerCase()===email.toLowerCase())){toast('⚠ Cet email est déjà inscrit');return;}
-  const identifiant='ABO_'+pseudo.replace(/\s+/g,'_').toUpperCase();
+  const identifiant='ABO_'+mfPseudoPropre(pseudo);
   if(list.find(a=>a.identifiant===identifiant)){toast('⚠ Identifiant '+identifiant+' déjà utilisé — choisissez un autre pseudo');return;}
   // Tarif réel — essai si coché, sinon tarif plein
   const tarifReel=essaiValide?TARIFS_ESSAI[formule]:(TARIFS_FORMULE[formule]||0);
   const nouvelAbonne={
-    id:Date.now(),nom,identifiant,pseudo,mdp:code,code,
+    id:Date.now(),nom,identifiant,pseudo,pseudoExact:true,mdp:code,code,
     email,formule,pays,
     date:date||new Date().toISOString().slice(0,10),
     dateInscription:date?new Date(date).toLocaleDateString('fr-FR'):new Date().toLocaleDateString('fr-FR'),
@@ -7729,17 +7734,18 @@ document.addEventListener('click',function(e){
 function addProf(){
   const nom=document.getElementById('p-nom').value.trim();
   const tel=document.getElementById('p-tel').value.trim();
-  const pseudo=(document.getElementById('p-pseudo').value||'').trim();
+  const pseudo=mfPseudoNet(document.getElementById('p-pseudo').value);
   const code=(document.getElementById('p-code').value||'').trim();
   if(!nom){toast('⚠ Nom requis');return;}
-  if(!pseudo||pseudo.length<3){toast('⚠ Pseudo requis (min 3 car.)');return;}
+  if(!mfPseudoValide(pseudo)){toast('⚠ Pseudo : 3 à 20 caractères, tous les symboles sauf « / »');return;}
+  if(mfNomPris(mfPseudoPropre(pseudo))){toast('⚠ Ce pseudo est déjà utilisé');return;}
   if(!code||code.length<4){toast('⚠ Code requis (min 4 car.)');return;}
-  const identifiant='PROF_'+pseudo.replace(/\s+/g,'_').toUpperCase();
+  const identifiant='PROF_'+mfPseudoPropre(pseudo);
   const list=S.get('profs');
   if(list.find(p=>p.identifiant===identifiant)){toast('⚠ Identifiant '+identifiant+' déjà utilisé — choisissez un autre pseudo');return;}
   const nouveauProf={
     id:Date.now(),nom,actif:true,statut:'Actif',
-    identifiant,pseudo,mdp:code,code,
+    identifiant,pseudo,pseudoExact:true,mdp:code,code,
     mail:document.getElementById('p-mail').value,
     tel,
     sal:parseFloat(document.getElementById('p-sal').value)||10000,

@@ -7595,7 +7595,7 @@ function chargerCompte() {
 
 async function sauvegarderInfos() {
   if (!eleveActif) return;
-  const pseudo = (document.getElementById('c-pseudo').value || '').trim();
+  const pseudo = String(document.getElementById('c-pseudo').value || '').replace(/[’‘ʼ`´]/g, "'").trim().replace(/\s+/g, ' ');
   const nom = (document.getElementById('c-nom').value || '').trim();
   const tel = (document.getElementById('c-tel').value || '').trim();
   const email = (document.getElementById('c-email').value || '').trim();
@@ -7606,10 +7606,11 @@ async function sauvegarderInfos() {
   const ancienId = eleveActif.identifiant;
   // Le nouvel identifiant garde le début de l'ancien (ELE_ ou ABO_) : la fiche reste dans la même collection.
   const prefixeId = /^ABO_/.test(ancienId) ? 'ABO_' : /^ELE_/.test(ancienId) ? 'ELE_' : prefixe;
-  // 12 déc. 2026 : pseudo propre (sans accents, A-Z 0-9 - _, 3 à 20) ; un ancien identifiant gardé tel quel reste accepté.
-  const pseudoP = String(pseudo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase().replace(/^(ELE|ABO|PROF)_/, '');
+  // 12 déc. 2026 : pseudo de 3 à 20 caractères, tous symboles sauf « / » ; s'il change, l'élève passe à la règle stricte (une seule écriture).
+  const pseudoP = pseudo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ /g, '_').toUpperCase().replace(/^(ELE|ABO|PROF)_/, '');
   const newId = prefixeId + pseudoP;
-  if (newId !== ancienId && !/^[A-Z0-9_-]{3,20}$/.test(pseudoP)) { toast('⚠ Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, - ou _'); return; }
+  const pseudoChange = pseudo !== String(eleveActif.pseudo || '');
+  if (newId !== ancienId && (pseudo.length < 3 || pseudo.length > 20 || pseudo.indexOf('/') >= 0)) { toast('⚠ Pseudo : 3 à 20 caractères, tous les symboles sauf « / »'); return; }
   const liste = LS.getArr(col);
   const i = liste.findIndex(e => e.identifiant === ancienId);
   if (i < 0) { toast('Erreur : compte introuvable'); return; }
@@ -7621,13 +7622,13 @@ async function sauvegarderInfos() {
     if (libre === null) { toast('⚠ Vérification impossible (connexion). Réessayez dans un instant.'); return; }
     // 12 déc. 2026 : la fiche est d'abord renommée sur Firebase ; si c'est refusé, rien ne change sur l'appareil.
     if (window.renommerCompteFirestore) {
-      const r = await window.renommerCompteFirestore(ancienId, newId, { pseudo: pseudo, nom: nom || eleveActif.nom, tel: tel, mail: email, email: email, adresse: commune, code: eleveActif.code || eleveActif.mdp || '' }, estAbonne);
+      const r = await window.renommerCompteFirestore(ancienId, newId, { pseudo: pseudo, ...((newId !== ancienId || pseudoChange) ? { pseudoExact: true } : {}), nom: nom || eleveActif.nom, tel: tel, mail: email, email: email, adresse: commune, code: eleveActif.code || eleveActif.mdp || '' }, estAbonne);
       if (r === 'pris') { toast('⚠ Cet identifiant est déjà utilisé, choisissez-en un autre'); return; }
       if (r === 'sans-code') { toast('⚠ Déconnectez-vous, reconnectez-vous avec votre code, puis réessayez.'); return; }
       if (r !== true) { toast('⚠ Changement impossible pour le moment (connexion). Réessayez dans un instant.'); return; }
     }
   }
-  liste[i].pseudo = pseudo; liste[i].identifiant = newId; liste[i].nom = nom || liste[i].nom;
+  liste[i].pseudo = pseudo; liste[i].identifiant = newId; if (newId !== ancienId || pseudoChange) { liste[i].pseudoExact = true; eleveActif.pseudoExact = true; } liste[i].nom = nom || liste[i].nom;
   liste[i].tel = tel; liste[i].mail = email; liste[i].email = email; liste[i].adresse = commune;
   LS.set(col, liste);
   eleveActif = liste[i];

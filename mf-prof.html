@@ -1016,8 +1016,8 @@ function getAudioCtx() {
 
 // ══ LOGIN ══
 async function seConnecter() {
-  const idTape = String(document.getElementById('l-id').value || '').trim().replace(/\s+/g, ' ');
-  let id = String(document.getElementById('l-id').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase();
+  const idTape = String(document.getElementById('l-id').value || '').replace(/[’‘ʼ`´]/g, "'").trim().replace(/\s+/g, ' ');
+  let id = idTape.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase();
   if (id && !/^PROF_/.test(id)) id = 'PROF_' + id.replace(/^(ELE|ABO)_/, '').replace(/\s+/g, '_'); // 12 déc. 2026 : « PROF_ » facultatif
   const code = (document.getElementById('l-code').value || '').trim();
   document.getElementById('login-err').style.display = 'none';
@@ -1052,7 +1052,7 @@ async function seConnecter() {
   }
   if (prof.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   // 12 déc. 2026 : profs inscrits depuis cette date : pseudo à écrire exactement comme à l'inscription.
-  if (prof.pseudoExact && prof.pseudo && idTape !== prof.pseudo) { if (serveurOK && window.mfRepasserAnonyme) await window.mfRepasserAnonyme(); document.getElementById('login-err').style.display = 'block'; return; }
+  if (prof.pseudoExact && prof.pseudo && idTape !== String(prof.pseudo).replace(/[’‘ʼ`´]/g, "'").trim().replace(/\s+/g, ' ')) { if (serveurOK && window.mfRepasserAnonyme) await window.mfRepasserAnonyme(); document.getElementById('login-err').style.display = 'block'; return; }
   if (prof.statut === 'En attente de validation') { document.getElementById('login-pending').style.display = 'block'; return; }
   // 12 déc. 2026 : la fiche Firebase n'a plus le code ; on garde celui tapé sur cet appareil seulement.
   prof.code = code; prof.mdp = code;
