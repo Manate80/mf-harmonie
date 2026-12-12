@@ -795,7 +795,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         <div id="aide-formule" style="font-size:12px;color:var(--orL);margin-bottom:10px;"></div>
         <div class="aide-txt">
           <h4>Se connecter</h4>
-          <p>Saisissez votre identifiant (qui commence par ELE_ ou ABO_) et votre code. Un compte ne s'ouvre que sur <b>un seul appareil à la fois</b> ; si vous changez de téléphone, fermez d'abord l'ancien avec « Quitter ».</p>
+          <p>Saisissez votre pseudo (pas besoin de ELE_ ou ABO_ devant) et votre code. Un compte ne s'ouvre que sur <b>un seul appareil à la fois</b> ; si vous changez de téléphone, fermez d'abord l'ancien avec « Quitter ».</p>
           <h4>Se déplacer</h4>
           <p>La barre du bas : <b>◀ Retour</b> et <b>Avant ▶</b> comme dans un navigateur, <b>🏠 Accueil</b> pour revenir au départ, <b>👤 Profil</b>, <b>⚙️ Réglages</b> et <b>❓ Aide</b> (cette page). Depuis l'Accueil, touchez une case pour l'ouvrir.</p>
           <h4>Les chansons</h4>
@@ -845,7 +845,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       </div>
       <div class="card">
         <div class="card-title">✏️ Mes informations</div>
-        <div class="fg"><label>Identifiant</label><input type="text" id="c-pseudo" maxlength="30" autocapitalize="characters"><div style="font-size:10px;color:var(--muted);margin-top:3px;">Votre identifiant de connexion sera ELE_ (ou ABO_) suivi de ce nom, sans doublon possible.</div></div>
+        <div class="fg"><label>Identifiant</label><input type="text" id="c-pseudo" maxlength="30" autocapitalize="characters"><div style="font-size:10px;color:var(--muted);margin-top:3px;">C'est ce nom que vous taperez pour vous connecter (sans doublon possible).</div></div>
         <div class="fg"><label>Nom & Prénom</label><input type="text" id="c-nom"></div>
         <div class="fg"><label>Téléphone</label><input type="tel" id="c-tel"></div>
         <div class="fg"><label>Email</label><input type="email" id="c-email"></div>
@@ -7574,7 +7574,7 @@ function chargerCompte() {
   const ca = document.getElementById('compte-avatar'); if (ca) ca.textContent = ini(eleveActif.nom || nom);
   const cn = document.getElementById('compte-nom-display'); if (cn) cn.textContent = eleveActif.nom || nom;
   const cf = document.getElementById('compte-formule-display'); if (cf) cf.textContent = 'Abonnement : ' + (NOMS_FORMULES[getFormuleKey()] || 'Basique');
-  const cp = document.getElementById('c-pseudo'); if (cp) cp.value = eleveActif.pseudo || eleveActif.identifiant || '';
+  const cp = document.getElementById('c-pseudo'); if (cp) cp.value = String(eleveActif.pseudo || eleveActif.identifiant || '').replace(/^(ELE|ABO|PROF)_/i, '');
   const cno = document.getElementById('c-nom'); if (cno) cno.value = eleveActif.nom || '';
   const ct = document.getElementById('c-tel'); if (ct) ct.value = eleveActif.tel || '';
   const ce = document.getElementById('c-email'); if (ce) ce.value = eleveActif.mail || '';
@@ -7596,7 +7596,7 @@ async function sauvegarderInfos() {
   const ancienId = eleveActif.identifiant;
   // Le nouvel identifiant garde le début de l'ancien (ELE_ ou ABO_) : la fiche reste dans la même collection.
   const prefixeId = /^ABO_/.test(ancienId) ? 'ABO_' : /^ELE_/.test(ancienId) ? 'ELE_' : prefixe;
-  const newId = prefixeId + pseudo.replace(/\s+/g, '_').toUpperCase();
+  const newId = prefixeId + pseudo.replace(/^(ELE|ABO|PROF)_/i, '').replace(/\s+/g, '_').toUpperCase();
   const liste = LS.getArr(col);
   const i = liste.findIndex(e => e.identifiant === ancienId);
   if (i < 0) { toast('Erreur : compte introuvable'); return; }

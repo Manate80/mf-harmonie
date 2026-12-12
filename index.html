@@ -545,7 +545,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
     <div id="conn-deja" style="display:none;"></div>
     <div class="connexion-card">
       <label class="conn-label">Identifiant</label>
-      <input type="text" class="conn-input" id="conn-id" placeholder="ELE_PSEUDO ou ABO_PSEUDO" autocomplete="username" autocapitalize="characters">
+      <input type="text" class="conn-input" id="conn-id" placeholder="Ton pseudo (ex : ROMINA)" autocomplete="username" autocapitalize="characters">
       <label class="conn-label">Code d'accès</label>
       <input type="password" class="conn-input conn-input-code" id="conn-code" placeholder="••••" autocomplete="current-password">
       <div class="conn-err" id="conn-err">❌ Identifiant ou code incorrect. Vérifiez et réessayez.</div>
@@ -553,7 +553,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
       <button class="conn-btn" id="conn-btn" onclick="seConnecter()">Se connecter →</button>
       <div class="conn-sep">ou</div>
       <button class="conn-creer" onclick="showPage('inscriptions')">Créer mon compte</button>
-      <div class="conn-hint">Votre identifiant commence par <strong style="color:var(--or);">ELE_</strong> (élève domicile) ou <strong style="color:var(--or);">ABO_</strong> (abonné en ligne).<br>Il vous a été fourni lors de votre inscription.<br>📞 87 31 77 57 en cas de problème.</div>
+      <div class="conn-hint">Tapez votre pseudo, choisi à l'inscription (pas besoin de ELE_ ou ABO_ devant).<br>📞 87 31 77 57 en cas de problème.</div>
     </div>
   </div>
 </div>
@@ -642,6 +642,7 @@ window.mfConnexionServeurAutorisee = function(id) { return /^(ELE|ABO|PROF)_/.te
 window._mfQuitterAutreCompte = async function(identifiant) {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous && u.uid !== String(identifiant || '').trim().toUpperCase()) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
 };
+window.mfAuthUtilisateur = function() { return authFB.currentUser; };
 window.mfConnexionServeur = async function(identifiant, code) {
   let etat;
   try {
@@ -1328,7 +1329,7 @@ async function soumettre(){
   if(btn){btn.disabled=false;btn.textContent='Envoyer ma demande d\'inscription ✦';}
   document.getElementById('div-form').style.display='none';
   document.getElementById('div-confirm').style.display='block';
-  document.getElementById('confirm-id').textContent=identifiant;
+  document.getElementById('confirm-id').textContent=identifiant.replace(/^(ELE|ABO|PROF)_/,'');
   var champs={'confirm-nom':prenom+' '+nom,'confirm-formule':formule,'confirm-tel':tel,'confirm-email':email||'—','confirm-commune':commune||'—'};
   Object.keys(champs).forEach(id=>{var el=document.getElementById(id);if(el)el.textContent=champs[id];});
   var ribIban=document.getElementById('rib-iban');var ribBic=document.getElementById('rib-bic');var ribRef=document.getElementById('rib-ref');
@@ -1371,12 +1372,29 @@ async function seConnecter(){
   var btn=document.getElementById('conn-btn');
   if(btn){btn.disabled=true;btn.textContent='Connexion...';}
   var utilisateur=null;
+  // 12 déc. 2026 : on peut taper son nom SANS « ELE_ / ABO_ / PROF_ » : on essaie les trois.
+  if(!/^(ELE|ABO|PROF)_/.test(id)){
+    var nomSeul=id.replace(/\s+/g,'_'), essais=['ELE_'+nomSeul,'ABO_'+nomSeul,'PROF_'+nomSeul], trouveId='';
+    try{if(window.mfAttendreAuth)await window.mfAttendreAuth();}catch(e){}
+    for(var k=0;k<essais.length&&window.mfConnexionServeur;k++){
+      if(await window.mfConnexionServeur(essais[k],code)){trouveId=essais[k];break;}
+      var etatS='';try{etatS=sessionStorage.getItem('mf_conn_serveur')||'';}catch(e){}
+      if(/^échec/.test(etatS))break; // serveur injoignable : on cherche sur l'appareil
+    }
+    if(!trouveId){ // copie sur l'appareil (serveur injoignable)
+      [['eleves','ELE_'],['abonnes','ABO_'],['profs','PROF_'],['eleves','ABO_']].some(function(p){
+        try{var l=JSON.parse(localStorage.getItem('mfhi5_'+p[0])||'[]');var x=l.find(function(u){return u&&u.identifiant===p[1]+nomSeul&&(u.code===code||u.mdp===code);});if(x){trouveId=x.identifiant;return true;}}catch(e){}
+        return false;});
+    }
+    id=trouveId||essais[0];
+  }
   // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche — les nouvelles règles
   // Firestore ne laisseront lire une fiche qu'avec le bon badge.
   var serveurOK=false;
   if(window.mfConnexionServeurAutorisee&&window.mfConnexionServeurAutorisee(id)){
     try{if(window.mfAttendreAuth)await window.mfAttendreAuth();}catch(e){}
-    serveurOK=await window.mfConnexionServeur(id,code);
+    var _u=null;try{_u=window.mfAuthUtilisateur?window.mfAuthUtilisateur():null;}catch(e){}
+    serveurOK=(_u&&!_u.isAnonymous&&_u.uid===id)?true:await window.mfConnexionServeur(id,code);
   }
   // Déterminer la collection par préfixe
   var col = id.startsWith('PROF_') ? 'profs' : id.startsWith('ABO_') ? 'abonnes' : 'eleves';
@@ -1458,7 +1476,7 @@ async function soumettreProf(){
   if(window.sauvegarderProfFirestore&&(await window.sauvegarderProfFirestore(profData))==='pris'){window._mfPseudoPris(null);return;}
   var profs=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');profs.push(profData);localStorage.setItem('mfhi5_profs',JSON.stringify(profs));
   document.getElementById('candid-form').style.display='none';
-  document.getElementById('prof-confirm-id').textContent=identifiant;
+  document.getElementById('prof-confirm-id').textContent=identifiant.replace(/^(ELE|ABO|PROF)_/,'');
   document.getElementById('candid-ok').style.display='block';
 }
 

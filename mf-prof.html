@@ -225,7 +225,7 @@ html,body{height:100%;background:var(--bg);color:var(--blanc);font-family:'Segoe
     <div class="login-sub">MF Harmonie des Îles · Tahiti</div>
     <div class="login-card">
       <label class="login-label">Votre identifiant</label>
-      <input class="login-input" id="l-id" type="text" placeholder="PROF_VOTRENOM" autocapitalize="characters">
+      <input class="login-input" id="l-id" type="text" placeholder="Votre pseudo" autocapitalize="characters">
       <label class="login-label">Votre code d'accès</label>
       <input class="login-input" id="l-code" type="password" placeholder="Votre code secret">
       <button class="login-btn" onclick="seConnecter()">Accéder →</button>
@@ -1015,7 +1015,8 @@ function getAudioCtx() {
 
 // ══ LOGIN ══
 async function seConnecter() {
-  const id = (document.getElementById('l-id').value || '').trim().toUpperCase();
+  let id = (document.getElementById('l-id').value || '').trim().toUpperCase();
+  if (id && !/^PROF_/.test(id)) id = 'PROF_' + id.replace(/^(ELE|ABO)_/, '').replace(/\s+/g, '_'); // 12 déc. 2026 : « PROF_ » facultatif
   const code = (document.getElementById('l-code').value || '').trim();
   document.getElementById('login-err').style.display = 'none';
   document.getElementById('login-pending').style.display = 'none';
