@@ -553,7 +553,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
       <button class="conn-btn" id="conn-btn" onclick="seConnecter()">Se connecter →</button>
       <div class="conn-sep">ou</div>
       <button class="conn-creer" onclick="showPage('inscriptions')">Créer mon compte</button>
-      <div class="conn-hint">Tapez votre pseudo, choisi à l'inscription (pas besoin de ELE_ ou ABO_ devant).<br>📞 87 31 77 57 en cas de problème.</div>
+      <div class="conn-hint">Tapez votre pseudo exactement comme à l'inscription (mêmes majuscules et minuscules).<br>📞 87 31 77 57 en cas de problème.</div>
     </div>
   </div>
 </div>
@@ -643,6 +643,7 @@ window._mfQuitterAutreCompte = async function(identifiant) {
   try { const u = authFB.currentUser; if (u && !u.isAnonymous && u.uid !== String(identifiant || '').trim().toUpperCase()) { await signOut(authFB); await signInAnonymously(authFB); } } catch (e) {}
 };
 window.mfAuthUtilisateur = function() { return authFB.currentUser; };
+window.mfRepasserAnonyme = async function() { try { await signOut(authFB); await signInAnonymously(authFB); } catch (e) {} };
 window.mfConnexionServeur = async function(identifiant, code) {
   let etat;
   try {
@@ -1291,7 +1292,7 @@ async function soumettre(){
 
   if(typeInscription==='en-ligne'){
     var abonneData={
-      id:Date.now(),nom:prenom+' '+nom,prenom:prenom,pseudo:pseudo,
+      id:Date.now(),nom:prenom+' '+nom,prenom:prenom,pseudo:pseudo,pseudoExact:true,
       identifiant:identifiant,mdp:code,code:code,
       email:email,mail:email,tel:tel,pays:commune||'Polynésie française',adresse:commune,
       formule:formule,typeInscription:'en-ligne',
@@ -1308,7 +1309,7 @@ async function soumettre(){
     localStorage.setItem('mfhi5_abonnes',JSON.stringify(abonnes));
   } else {
     var eleveData={
-      id:Date.now(),nom:prenom+' '+nom,prenom:prenom,pseudo:pseudo,
+      id:Date.now(),nom:prenom+' '+nom,prenom:prenom,pseudo:pseudo,pseudoExact:true,
       actif:true,statut:statut,inscritVia:'site',chansonsVisibles:false,
       identifiant:identifiant,mdp:code,code:code,
       tel:tel,mail:email,adresse:commune,
@@ -1370,7 +1371,8 @@ window.mfPseudoValide=function(p){return /^[A-Z0-9_-]{3,20}$/.test(p);};
 window.MF_PSEUDO_AIDE='Pseudo : 3 à 20 caractères, seulement des lettres, des chiffres, des espaces, - ou _ (pas d\'autre symbole).';
 // ════ CONNEXION UNIQUE ════
 async function seConnecter(){
-  var id=window.mfPseudoPropre(document.getElementById('conn-id').value);
+  var idTape=String(document.getElementById('conn-id').value||'').trim().replace(/\s+/g,' ');
+  var id=window.mfPseudoPropre(idTape);
   var code=(document.getElementById('conn-code').value||'').trim();
   document.getElementById('conn-err').style.display='none';
   document.getElementById('conn-pending').style.display='none';
@@ -1427,6 +1429,8 @@ async function seConnecter(){
   var u=utilisateur.data;
   if(!serveurOK&&u.mdp!==code&&u.code!==code){document.getElementById('conn-err').style.display='block';return;}
   if(u.actif===false){document.getElementById('conn-err').style.display='block';return;}
+  // 12 déc. 2026 : comptes inscrits depuis cette date : une seule façon d'écrire le pseudo (exactement comme à l'inscription).
+  if(u.pseudoExact&&u.pseudo&&idTape!==u.pseudo){if(serveurOK&&window.mfRepasserAnonyme)await window.mfRepasserAnonyme();document.getElementById('conn-err').style.display='block';return;}
   // 12 déc. 2026 : la fiche Firebase n'a plus le code ; on garde celui tapé sur cet appareil seulement (badge automatique).
   u.code=code;u.mdp=code;
   // Ne bloquer sur attente que pour élèves et abonnés, pas les profs
@@ -1480,7 +1484,7 @@ async function soumettreProf(){
   if(window.verifierDoublon){doublon=await window.verifierDoublon(identifiant,'profs');}
   else{var p=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');doublon=p.some(x=>x.identifiant===identifiant);}
   if(doublon){alert('Ce pseudo est déjà utilisé. Choisissez-en un autre.');return;}
-  var profData={id:Date.now(),nom:prenom+' '+nom,prenom:prenom,actif:true,statut:'En attente de validation',inscritVia:'site',identifiant:identifiant,pseudo:pseudo,mdp:code,code:code,tel:tel,mail:email,adresse:commune,diplomes:diplomes,message:message,sal:10000,zone:'Tahiti',dateInscription:new Date().toLocaleDateString('fr-FR')};
+  var profData={id:Date.now(),nom:prenom+' '+nom,prenom:prenom,pseudoExact:true,actif:true,statut:'En attente de validation',inscritVia:'site',identifiant:identifiant,pseudo:pseudo,mdp:code,code:code,tel:tel,mail:email,adresse:commune,diplomes:diplomes,message:message,sal:10000,zone:'Tahiti',dateInscription:new Date().toLocaleDateString('fr-FR')};
   if(window.sauvegarderProfFirestore&&(await window.sauvegarderProfFirestore(profData))==='pris'){window._mfPseudoPris(null);return;}
   var profs=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');profs.push(profData);localStorage.setItem('mfhi5_profs',JSON.stringify(profs));
   document.getElementById('candid-form').style.display='none';
