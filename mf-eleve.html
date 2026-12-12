@@ -1351,7 +1351,7 @@ window.getAbonneFirestore = async function(identifiant) {
 // Enregistrer les modifications d'un élève (auto-modification depuis son propre espace)
 window.saveEleveFirestoreEleve = async function(identifiant, data) {
   try {
-    await setDoc(doc(db, 'eleves', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
+    await setDoc(doc(db, 'eleves', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
     return true;
   } catch(e) { console.warn('saveEleveFirestoreEleve:', e); return false; }
 };
@@ -1359,7 +1359,7 @@ window.saveEleveFirestoreEleve = async function(identifiant, data) {
 // Enregistrer les modifications d'un abonné (auto-modification depuis son propre espace)
 window.saveAbonneFirestoreEleve = async function(identifiant, data) {
   try {
-    await setDoc(doc(db, 'abonnes', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
+    await setDoc(doc(db, 'abonnes', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
   return true;
   } catch(e) { console.warn('saveAbonneFirestoreEleve:', e); return false; }
 };
@@ -1390,12 +1390,19 @@ window.mfCibleProfEleve = async function(profId) {
 };
 
 // Si l'identifiant change (changement de pseudo), il faut créer le nouveau doc et supprimer l'ancien
+// ══ 12 déc. 2026 : COFFRE DES CODES — le code d'accès n'est plus rangé dans la fiche, mais dans
+// « codes/{identifiant} », que seuls l'admin et le serveur de connexion peuvent lire. ══
+window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; return d; };
+window.mfCodeCoffre = async function(identifiant, code) {
+  try { await setDoc(doc(db, 'codes', identifiant), { code: String(code), mdp: String(code), maj: serverTimestamp() }, { merge: true }); return true; }
+  catch (e) { console.warn('mfCodeCoffre:', e); return false; }
+};
 window.renommerCompteFirestore = async function(ancienId, nouvelId, data, estAbonne) {
   // Renvoie true, 'pris' (identifiant déjà utilisé) ou 'erreur'.
   const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
   const col = /^ABO_/.test(ancienId) ? 'abonnes' : /^ELE_/.test(ancienId) ? 'eleves' : (estAbonne ? 'abonnes' : 'eleves');
   if (ancienId === nouvelId) {
-    try { await setDoc(doc(db, col, nouvelId), {...data, updatedAt: serverTimestamp()}, {merge: true}); }
+    try { await setDoc(doc(db, col, nouvelId), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true}); }
     catch (e) { console.warn('renommerCompteFirestore:', e); }
     return true;
   }
@@ -1404,13 +1411,21 @@ window.renommerCompteFirestore = async function(ancienId, nouvelId, data, estAbo
   let fiche = null;
   try { const s = await getDoc(doc(db, col, ancienId)); fiche = s.exists() ? s.data() : null; } catch (e) {}
   if (!fiche) return 'erreur';
-  const nouvelle = { ...fiche, ...data, identifiant: nouvelId, ancienIdentifiant: ancienId, updatedAt: serverTimestamp() };
+  const codeEleve = String((data && (data.code || data.mdp)) || fiche.code || fiche.mdp || '');
+  if (!codeEleve) return 'sans-code';
+  const nouvelle = { ...window.mfSansCode(fiche), ...window.mfSansCode(data), identifiant: nouvelId, ancienIdentifiant: ancienId, updatedAt: serverTimestamp() };
   delete nouvelle.renommeEn;
-  try { await setDoc(doc(db, col, nouvelId), nouvelle); }
+  try {
+    const { writeBatch } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const lot = writeBatch(db);
+    lot.set(doc(db, col, nouvelId), nouvelle);
+    lot.set(doc(db, 'codes', nouvelId), { code: codeEleve, mdp: codeEleve, maj: serverTimestamp() });
+    await lot.commit();
+  }
   catch (e) { console.warn('renommerCompteFirestore:', e); return (e && e.code === 'permission-denied') ? 'pris' : 'erreur'; }
   try { await setDoc(doc(db, col, ancienId), { renommeEn: nouvelId }, { merge: true }); await deleteDoc(doc(db, col, ancienId)); }
   catch (e) { console.warn('renommerCompteFirestore (ancienne fiche):', e); }
-  try { if (window.mfBadgeAuto) await window.mfBadgeAuto(nouvelId, [nouvelle.code, nouvelle.mdp]); } catch (e) {}
+  try { if (window.mfBadgeAuto) await window.mfBadgeAuto(nouvelId, [codeEleve]); } catch (e) {}
   return true;
 };
 
@@ -1526,7 +1541,7 @@ window.syncChansonsFirestore = async function() {
 // Sauvegarder progression élève dans Firestore
 window.saveProgressionFirestore = async function(identifiant, data) {
   try {
-    await setDoc(doc(db, 'eleves', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
+    await setDoc(doc(db, 'eleves', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
   } catch(e) { console.warn('saveProgressionFirestore:', e); }
 };
 
@@ -4434,6 +4449,9 @@ async function seConnecter() {
   }
   if (el.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   if (el.statut === 'En attente de confirmation') { document.getElementById('login-pending').style.display = 'block'; return; }
+  // 12 déc. 2026 : la fiche Firebase n'a plus le code ; on garde celui tapé sur cet appareil seulement.
+  el.code = code; el.mdp = code;
+  ['eleves', 'abonnes'].forEach(function(c) { const l = LS.getArr(c); const k = l.findIndex(e => e.identifiant === id); if (k >= 0) { l[k].code = code; l[k].mdp = code; LS.set(c, l); } });
 
   eleveActif = el;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: id }));
@@ -7903,8 +7921,9 @@ async function sauvegarderInfos() {
     if (libre === null) { toast('⚠ Vérification impossible (connexion). Réessayez dans un instant.'); return; }
     // 12 déc. 2026 : la fiche est d'abord renommée sur Firebase ; si c'est refusé, rien ne change sur l'appareil.
     if (window.renommerCompteFirestore) {
-      const r = await window.renommerCompteFirestore(ancienId, newId, { pseudo: pseudo, nom: nom || eleveActif.nom, tel: tel, mail: email, email: email, adresse: commune }, estAbonne);
+      const r = await window.renommerCompteFirestore(ancienId, newId, { pseudo: pseudo, nom: nom || eleveActif.nom, tel: tel, mail: email, email: email, adresse: commune, code: eleveActif.code || eleveActif.mdp || '' }, estAbonne);
       if (r === 'pris') { toast('⚠ Cet identifiant est déjà utilisé, choisissez-en un autre'); return; }
+      if (r === 'sans-code') { toast('⚠ Déconnectez-vous, reconnectez-vous avec votre code, puis réessayez.'); return; }
       if (r !== true) { toast('⚠ Changement impossible pour le moment (connexion). Réessayez dans un instant.'); return; }
     }
   }
@@ -7957,14 +7976,14 @@ async function changerCode() {
   const nouveau = (document.getElementById('c-new-code').value || '').trim();
   const confirm = (document.getElementById('c-confirm-code').value || '').trim();
   if (!ancien) { toast('⚠ Saisissez votre code actuel'); return; }
-  if (eleveActif.mdp !== ancien && eleveActif.code !== ancien) { toast('⚠ Code actuel incorrect'); return; }
+  // 12 déc. 2026 : la fiche ne contient plus le code ; s'il n'est pas sur l'appareil, le serveur vérifie l'ancien code.
+  const codeLocal = eleveActif.code || eleveActif.mdp || '';
+  const ancienBon = codeLocal ? (ancien === eleveActif.code || ancien === eleveActif.mdp)
+    : !!(window.mfConnexionServeur && await window.mfConnexionServeur(eleveActif.identifiant, ancien));
+  if (!ancienBon) { toast('⚠ Code actuel incorrect'); return; }
   if (!nouveau || nouveau.length < 4) { toast('⚠ Le nouveau code doit faire minimum 4 caractères'); return; }
   if (nouveau !== confirm) { toast('⚠ Les deux codes ne correspondent pas'); return; }
-  // 6 déc. 2026 : enregistré là où la fiche est vraiment rangée (ELE_ → eleves, ABO_ → abonnes),
-  // et « ✅ » seulement si Firebase a bien enregistré.
-  const estAbonne = window.mfColFiche ? window.mfColFiche(eleveActif.identifiant) === 'abonnes' : eleveActif.typeInscription === 'en-ligne';
-  const fn = estAbonne ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
-  const ok = fn ? await fn(eleveActif.identifiant, { mdp: nouveau, code: nouveau }) : false;
+  const ok = window.mfCodeCoffre ? await window.mfCodeCoffre(eleveActif.identifiant, nouveau) : false;
   if (!ok) { toast('⚠ Échec : code NON changé. Vérifiez la connexion et réessayez.'); return; }
   eleveActif.mdp = nouveau; eleveActif.code = nouveau;
   ['eleves', 'abonnes'].forEach(function(col) {
@@ -7974,7 +7993,7 @@ async function changerCode() {
   });
   if (window.mfNotifEnvoyer) window.mfNotifEnvoyer('admin', '🔒 ' + (eleveActif.nom || eleveActif.identifiant) + ' (' + eleveActif.identifiant + ') a changé son code d\'accès', 'compte', eleveActif.nom || eleveActif.identifiant);
   ['c-old-code', 'c-new-code', 'c-confirm-code'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  toast('✅ Code changé — Firestore mis à jour !');
+  toast('✅ Code changé !');
 }
 
 /* ══ CONTENU INDISPONIBLE + DIAGNOSTIC ══ */

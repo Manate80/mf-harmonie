@@ -896,7 +896,12 @@ async function chargerConfigAdmin() {
 
 window.sauvegarderEleveFirestore = async function(eleve) {
   try {
-    await setDoc(doc(db,'eleves',eleve.identifiant),{...eleve,dateCreation:serverTimestamp()});
+    // 12 déc. 2026 : la fiche (sans code) et le code (dans le coffre « codes ») partent ensemble.
+    const {writeBatch}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const _f={...eleve,dateCreation:serverTimestamp()};const _c=String(eleve.code||eleve.mdp||'');delete _f.code;delete _f.mdp;
+    const _lot=writeBatch(db);_lot.set(doc(db,'eleves',eleve.identifiant),_f);
+    if(_c)_lot.set(doc(db,'codes',eleve.identifiant),{code:_c,mdp:_c,maj:serverTimestamp()});
+    await _lot.commit();
     await addDoc(collection(db,'notifications'),{nom:eleve.nom,identifiant:eleve.identifiant,formule:eleve.formule,type:eleve.typeInscription,needsValidation:eleve.statut!=='Actif',date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
   } catch(e){console.error('Firestore élève:',e);return (e&&e.code==='permission-denied')?'pris':false;}
@@ -904,7 +909,12 @@ window.sauvegarderEleveFirestore = async function(eleve) {
 
 window.sauvegarderAbonneFirestore = async function(abonne) {
   try {
-    await setDoc(doc(db,'abonnes',abonne.identifiant),{...abonne,dateCreation:serverTimestamp()});
+    // 12 déc. 2026 : la fiche (sans code) et le code (dans le coffre « codes ») partent ensemble.
+    const {writeBatch}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const _f={...abonne,dateCreation:serverTimestamp()};const _c=String(abonne.code||abonne.mdp||'');delete _f.code;delete _f.mdp;
+    const _lot=writeBatch(db);_lot.set(doc(db,'abonnes',abonne.identifiant),_f);
+    if(_c)_lot.set(doc(db,'codes',abonne.identifiant),{code:_c,mdp:_c,maj:serverTimestamp()});
+    await _lot.commit();
     await addDoc(collection(db,'notifications'),{nom:abonne.nom,identifiant:abonne.identifiant,formule:abonne.formule,type:'abonne-en-ligne',needsValidation:false,date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
   } catch(e){console.error('Firestore abonné:',e);return (e&&e.code==='permission-denied')?'pris':false;}
@@ -912,7 +922,12 @@ window.sauvegarderAbonneFirestore = async function(abonne) {
 
 window.sauvegarderProfFirestore = async function(prof) {
   try {
-    await setDoc(doc(db,'profs',prof.identifiant),{...prof,dateCreation:serverTimestamp()});
+    // 12 déc. 2026 : la fiche (sans code) et le code (dans le coffre « codes ») partent ensemble.
+    const {writeBatch}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const _f={...prof,dateCreation:serverTimestamp()};const _c=String(prof.code||prof.mdp||'');delete _f.code;delete _f.mdp;
+    const _lot=writeBatch(db);_lot.set(doc(db,'profs',prof.identifiant),_f);
+    if(_c)_lot.set(doc(db,'codes',prof.identifiant),{code:_c,mdp:_c,maj:serverTimestamp()});
+    await _lot.commit();
     await addDoc(collection(db,'notifications'),{nom:prof.nom,identifiant:prof.identifiant,type:'professeur',formule:'Candidature professeur',needsValidation:true,date:new Date().toLocaleDateString('fr-FR'),lu:false,createdAt:serverTimestamp()});
     return true;
   } catch(e){console.error('Firestore prof:',e);return (e&&e.code==='permission-denied')?'pris':false;}
@@ -1388,6 +1403,8 @@ async function seConnecter(){
   var u=utilisateur.data;
   if(!serveurOK&&u.mdp!==code&&u.code!==code){document.getElementById('conn-err').style.display='block';return;}
   if(u.actif===false){document.getElementById('conn-err').style.display='block';return;}
+  // 12 déc. 2026 : la fiche Firebase n'a plus le code ; on garde celui tapé sur cet appareil seulement (badge automatique).
+  u.code=code;u.mdp=code;
   // Ne bloquer sur attente que pour élèves et abonnés, pas les profs
   if(utilisateur.type!=='prof'&&(u.statut==='En attente de confirmation'||u.statut==='En attente de validation')){document.getElementById('conn-pending').style.display='block';return;}
   // Rediriger selon type

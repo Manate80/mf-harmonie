@@ -487,6 +487,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       <div id="el-actifs" class="spage on" style="padding:0;">
         <button class="btn-sm" onclick="mfProgImpOuvrir()" style="margin-bottom:8px;font-size:11px;">📥 Importer les progressions (notes de cours)</button>
         <button class="btn-sm" onclick="verifierTousComptes()" style="margin-bottom:8px;font-size:11px;border-color:rgba(46,204,113,.5);color:#2ecc71;">🩺 Vérifier tous les comptes</button>
+        <button class="btn-sm" onclick="mfRangerCodes()" style="margin-bottom:8px;font-size:11px;border-color:rgba(212,175,55,.6);color:var(--orL);">🔐 Ranger les codes dans le coffre</button>
         <button class="btn-sm" onclick="passerTousElevesCoaching()" style="margin-bottom:8px;font-size:11px;border-color:rgba(155,89,182,.6);color:#b07cc6;">🌍 Passer tous les élèves en Coaching</button>
         <input type="text" id="el-search" placeholder="🔍 Rechercher un élève (nom, identifiant, commune…)" oninput="renderEleves()" style="width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);font-family:inherit;font-size:13px;outline:none;border-radius:4px;margin-bottom:10px;">
         <div id="list-actifs"></div>
@@ -16627,22 +16628,61 @@ window.travauxFeedbackFirestore=async function(id,envois){
   await setDoc(doc(db,'eleves',id),{coachingEnvois:envois},{merge:true});
 };
 window.mfAdminFS={
-  async lire(col,id){try{if(!window.mfAuthPret)await Promise.race([window.mfAuthAttendre,new Promise(r=>setTimeout(r,4000))]);const d=await getDocFromServer(doc(db,col,id));return d.exists()?d.data():false;}catch(e){console.warn('mfAdminFS.lire',e);return null;}},
-  async tous(){try{if(!window.mfAuthPret)await Promise.race([window.mfAuthAttendre,new Promise(r=>setTimeout(r,4000))]);const o={};for(const c of ['eleves','abonnes','profs']){const sn=await getDocs(collection(db,c));o[c]=[];sn.forEach(d=>o[c].push(d.data()));}return o;}catch(e){console.warn('mfAdminFS.tous',e);return null;}},
+  async lire(col,id){try{if(!window.mfAuthPret)await Promise.race([window.mfAuthAttendre,new Promise(r=>setTimeout(r,4000))]);const d=await getDocFromServer(doc(db,col,id));if(!d.exists())return false;const x=d.data();if(['eleves','abonnes','profs'].includes(col)&&window.mfCodes){const k=await window.mfCodes.lire(id);if(k)window.mfCodes.completer([x],{[id]:k});}return x;}catch(e){console.warn('mfAdminFS.lire',e);return null;}},
+  async tous(){try{if(!window.mfAuthPret)await Promise.race([window.mfAuthAttendre,new Promise(r=>setTimeout(r,4000))]);const o={};for(const c of ['eleves','abonnes','profs']){const sn=await getDocs(collection(db,c));o[c]=[];sn.forEach(d=>o[c].push(d.data()));}const mc=window.mfCodes?await window.mfCodes.tous():null;if(mc)['eleves','abonnes','profs'].forEach(c=>window.mfCodes.completer(o[c],mc));return o;}catch(e){console.warn('mfAdminFS.tous',e);return null;}},
   async renommer(col,ancien,nouveau,data){
     try{
       if(!window.mfAuthPret)await Promise.race([window.mfAuthAttendre,new Promise(r=>setTimeout(r,4000))]);
       for(const c of ['eleves','abonnes']){const d=await getDocFromServer(doc(db,c,nouveau));if(d.exists())return {ok:false,err:'Identifiant déjà utilisé ('+c+')'};}
       const ps=await getDocs(collection(db,'profs'));let pris=false;ps.forEach(d=>{if(d.data().identifiant===nouveau)pris=true;});
       if(pris)return {ok:false,err:'Identifiant déjà utilisé (professeur)'};
-      await setDoc(doc(db,col,nouveau),{...data,identifiant:nouveau,updatedAt:serverTimestamp()});
+      await setDoc(doc(db,col,nouveau),{...window.mfSansCode(data),identifiant:nouveau,updatedAt:serverTimestamp()});
       const {deleteDoc:dd}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+      try{const k=window.mfCodes?await window.mfCodes.lire(ancien):null;if(k)await setDoc(doc(db,'codes',nouveau),k);else if(window.mfCodes)await window.mfCodes.ecrire(nouveau,data);}catch(e){console.warn('coffre renommage',e);}
       await dd(doc(db,col,ancien));
+      try{await dd(doc(db,'codes',ancien));}catch(e){}
       return {ok:true};
     }catch(e){console.warn('mfAdminFS.renommer',e);return {ok:false,err:(e.code||e.message||String(e))};}
   }
 };
-window.saveEleveFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);await setDoc(doc(db,'eleves',id),{...data,updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveEleveFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [eleves] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
+// ══ 12 déc. 2026 : COFFRE DES CODES — collection « codes/{identifiant} » {code, mdp}, lue seulement par l'admin
+// et le serveur de connexion. Les fiches (eleves, abonnes, profs) ne gardent plus le code. ══
+window.mfCodes={
+  async tous(){try{const sn=await getDocs(collection(db,'codes'));const m={};sn.forEach(d=>{m[d.id]=d.data();});return m;}catch(e){console.warn('mfCodes.tous',e);return null;}},
+  async lire(id){try{const d=await getDocFromServer(doc(db,'codes',id));return d.exists()?d.data():null;}catch(e){return null;}},
+  async ecrire(id,data){
+    if(!id||!data)return true;
+    const c=(data.code!=null&&data.code!=='')?String(data.code):((data.mdp!=null&&data.mdp!=='')?String(data.mdp):'');
+    if(!c)return true;
+    const m=(data.mdp!=null&&data.mdp!=='')?String(data.mdp):c;
+    try{await setDoc(doc(db,'codes',id),{code:c,mdp:m,maj:serverTimestamp()},{merge:true});return true;}catch(e){console.error('mfCodes.ecrire ÉCHEC :',e);return false;}
+  },
+  // Recopie les codes du coffre dans une liste de fiches (affichage dans l'admin seulement).
+  completer(liste,m){if(!m||!Array.isArray(liste))return liste;liste.forEach(x=>{const k=x&&m[x.identifiant];if(k&&(k.code||k.mdp)){x.code=k.code||k.mdp;x.mdp=k.mdp||k.code;}});return liste;}
+};
+window.mfRangerCodes=async function(){
+  const ok=confirm('Ranger tous les codes dans le coffre ?\n\nChaque code est copié dans le coffre (que toi seul lis), puis effacé de la fiche.\nÀ faire SEULEMENT après la mise à jour du serveur de connexion.');
+  if(!ok)return;
+  const {deleteField}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+  let copies=0,effaces=0,erreurs=[];
+  const coffre=window.mfCodes?await window.mfCodes.tous():null;
+  if(!coffre){alert('⛔ Lecture du coffre impossible (règles publiées ? connecté en admin ?). Rien n\'a été changé.');return;}
+  for(const c of ['eleves','abonnes','profs']){
+    let sn;try{sn=await getDocs(collection(db,c));}catch(e){erreurs.push(c+' : lecture impossible');continue;}
+    for(const d of sn.docs){
+      const x=d.data();const code=(x.code!=null&&x.code!=='')?String(x.code):((x.mdp!=null&&x.mdp!=='')?String(x.mdp):'');
+      if(!code&&x.code===undefined&&x.mdp===undefined)continue;
+      try{
+        if(code&&!coffre[d.id]){await setDoc(doc(db,'codes',d.id),{code:code,mdp:(x.mdp!=null&&x.mdp!=='')?String(x.mdp):code,maj:serverTimestamp()});copies++;}
+        if(code&&!coffre[d.id]){const v=await getDocFromServer(doc(db,'codes',d.id));if(!v.exists()){erreurs.push(d.id+' : copie non vérifiée, fiche gardée');continue;}}
+        await setDoc(doc(db,c,d.id),{code:deleteField(),mdp:deleteField()},{merge:true});effaces++;
+      }catch(e){erreurs.push(d.id+' : '+(e.code||e.message));}
+    }
+  }
+  alert('🔐 Codes rangés dans le coffre\n\n'+copies+' code(s) copié(s) dans le coffre\n'+effaces+' fiche(s) sans code maintenant'+(erreurs.length?'\n\n⚠ '+erreurs.length+' problème(s) :\n'+erreurs.slice(0,15).join('\n'):''));
+};
+window.mfSansCode=function(d){const o=Object.assign({},d||{});delete o.code;delete o.mdp;return o;};
+window.saveEleveFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);if(window.mfCodes&&!(await window.mfCodes.ecrire(id,data)))throw new Error('code non rangé dans le coffre (règles « codes » publiées ?)');await setDoc(doc(db,'eleves',id),{...window.mfSansCode(data),updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveEleveFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [eleves] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
 // Comptes de test (Samsung / Apple) : créés une seule fois, actifs, abonné en ligne formule Coaching (accès à tout)
 window.mfCreerComptesTest=async function(){
   const comptes=[{id:'ELE_SAMSUNG',nom:'Test Samsung',pseudo:'SAMSUNG'},{id:'ELE_APPLE',nom:'Test Apple',pseudo:'APPLE'}];
@@ -16755,8 +16795,8 @@ window.majFactureFirebase=async function(id,patch){
     return true;
   }catch(e){ console.error('majFactureFirebase ÉCHEC :',e); return false; }
 };
-window.saveProfFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);await setDoc(doc(db,'profs',id),{...data,updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveProfFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [profs] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
-window.saveAbonneFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);await setDoc(doc(db,'abonnes',id),{...data,updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveAbonneFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [abonnes] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
+window.saveProfFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);if(window.mfCodes&&!(await window.mfCodes.ecrire(id,data)))throw new Error('code non rangé dans le coffre (règles « codes » publiées ?)');await setDoc(doc(db,'profs',id),{...window.mfSansCode(data),updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveProfFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [profs] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
+window.saveAbonneFirestore=async function(id,data){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);if(window.mfCodes&&!(await window.mfCodes.ecrire(id,data)))throw new Error('code non rangé dans le coffre (règles « codes » publiées ?)');await setDoc(doc(db,'abonnes',id),{...window.mfSansCode(data),updatedAt:serverTimestamp()},{merge:true});}catch(e){console.error('saveAbonneFirestore ÉCHEC :',e);var m='⛔ Enregistrement refusé [abonnes] : '+(e.code||e.message);if(typeof toast==='function')toast(m);else alert(m);return false;}return true;};
 window.saveChansonFirestore=async function(chanson){try{if(!window.mfAuthPret) await Promise.race([window.mfAuthAttendre, new Promise(r=>setTimeout(r,4000))]);await setDoc(doc(db,'chansons',String(chanson.id)),{...chanson,updatedAt:serverTimestamp()},{merge:true});
   // Vérification réelle : on relit le chant sur le serveur Firestore avant de confirmer
   var verif=null;try{verif=await getDocFromServer(doc(db,'chansons',String(chanson.id)));}catch(e2){verif=null;}
@@ -17198,6 +17238,8 @@ window.syncFirestore=async function(){
     });
     localAbonnes.forEach(la=>{if(!_dejaLa(mergedAbonnes,la))mergedAbonnes.push(la);});
     localStorage.setItem('mfhi5_abonnes',JSON.stringify(mergedAbonnes));
+    // 12 déc. 2026 : les codes sont dans le coffre « codes » → recopiés dans les listes de l'admin
+    try{const mc=window.mfCodes?await window.mfCodes.tous():null;if(mc){[['mfhi5_eleves',mergedEleves],['mfhi5_profs',mergedProfs],['mfhi5_abonnes',mergedAbonnes]].forEach(p=>{window.mfCodes.completer(p[1],mc);localStorage.setItem(p[0],JSON.stringify(p[1]));});}}catch(e){console.warn('coffre synchro',e);}
     // Vidéos témoignages
     const firestoreVideos=[];vs.forEach(d=>firestoreVideos.push({id:d.id,...d.data()}));
     const localVideos=JSON.parse(localStorage.getItem('mfhi5_videos_temoignages')||'[]');

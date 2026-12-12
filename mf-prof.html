@@ -917,17 +917,24 @@ window.getProfFirestore = async function(identifiant) {
   } catch(e) { console.warn('getProfFirestore:', e); return null; }
 };
 
+// ══ 12 déc. 2026 : COFFRE DES CODES — le code d'accès n'est plus rangé dans la fiche, mais dans
+// « codes/{identifiant} », que seuls l'admin et le serveur de connexion peuvent lire. ══
+window.mfSansCode = function(data) { const d = Object.assign({}, data || {}); delete d.code; delete d.mdp; return d; };
+window.mfCodeCoffre = async function(identifiant, code) {
+  try { await setDoc(doc(db, 'codes', identifiant), { code: String(code), mdp: String(code), maj: serverTimestamp() }, { merge: true }); return true; }
+  catch (e) { console.warn('mfCodeCoffre:', e); return false; }
+};
 // Enregistrer les modifications du prof lui-même (ex: changement de code)
 window.saveProfFirestoreProf = async function(identifiant, data) {
   try {
-    await setDoc(doc(db, 'profs', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
+    await setDoc(doc(db, 'profs', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
   } catch(e) { console.warn('saveProfFirestoreProf:', e); }
 };
 
 // Enregistrer les modifications d'un élève faites par son professeur (assignation chanson, rapport, planning)
 window.saveEleveFirestoreProf = async function(identifiant, data) {
   try {
-    await setDoc(doc(db, 'eleves', identifiant), {...data, updatedAt: serverTimestamp()}, {merge: true});
+    await setDoc(doc(db, 'eleves', identifiant), {...window.mfSansCode(data), updatedAt: serverTimestamp()}, {merge: true});
   } catch(e) { console.warn('saveEleveFirestoreProf:', e); }
 };
 
@@ -1042,6 +1049,9 @@ async function seConnecter() {
   }
   if (prof.actif === false) { document.getElementById('login-err').style.display = 'block'; return; }
   if (prof.statut === 'En attente de validation') { document.getElementById('login-pending').style.display = 'block'; return; }
+  // 12 déc. 2026 : la fiche Firebase n'a plus le code ; on garde celui tapé sur cet appareil seulement.
+  prof.code = code; prof.mdp = code;
+  { const l = S.getArr('profs'); const k = l.findIndex(p => p.identifiant === id); if (k >= 0) { l[k].code = code; l[k].mdp = code; S.set('profs', l); } }
 
   profActif = prof;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ identifiant: id }));
@@ -2428,23 +2438,27 @@ function sauvegarderProfil() {
   document.getElementById('h-nom').textContent = profs[i].nom;
   toast('✅ Profil sauvegardé !');
 }
-function changerCode() {
+async function changerCode() {
   if (!profActif) return;
   const ancien = (document.getElementById('p-old').value || '').trim();
   const nouveau = (document.getElementById('p-new').value || '').trim();
   const confirm = (document.getElementById('p-confirm').value || '').trim();
   if (!ancien) { toast('⚠ Saisissez votre code actuel'); return; }
-  if (profActif.mdp !== ancien && profActif.code !== ancien) { toast('⚠ Code actuel incorrect'); return; }
+  // 12 déc. 2026 : la fiche ne contient plus le code ; s'il n'est pas sur l'appareil, le serveur vérifie l'ancien code.
+  const codeLocal = profActif.code || profActif.mdp || '';
+  const ancienBon = codeLocal ? (ancien === profActif.code || ancien === profActif.mdp)
+    : !!(window.mfConnexionServeur && await window.mfConnexionServeur(profActif.identifiant, ancien));
+  if (!ancienBon) { toast('⚠ Code actuel incorrect'); return; }
   if (!nouveau || nouveau.length < 4) { toast('⚠ Nouveau code min 4 car.'); return; }
   if (nouveau !== confirm) { toast('⚠ Les codes ne correspondent pas'); return; }
+  const ok = window.mfCodeCoffre ? await window.mfCodeCoffre(profActif.identifiant, nouveau) : false;
+  if (!ok) { toast('⚠ Échec : code NON changé. Vérifiez la connexion et réessayez.'); return; }
   const profs = S.getArr('profs');
-  const i = profs.findIndex(p => p.id === profActif.id);
-  if (i >= 0) {
-    profs[i].mdp = nouveau; profs[i].code = nouveau; S.set('profs', profs); profActif = profs[i];
-    if (window.saveProfFirestoreProf && profActif.identifiant) window.saveProfFirestoreProf(profActif.identifiant, profActif);
-  }
+  const i = profs.findIndex(p => p.identifiant === profActif.identifiant);
+  profActif.mdp = nouveau; profActif.code = nouveau;
+  if (i >= 0) { profs[i].mdp = nouveau; profs[i].code = nouveau; S.set('profs', profs); }
   ['p-old', 'p-new', 'p-confirm'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  toast('✅ Code changé — Firestore mis à jour !');
+  toast('✅ Code changé !');
 }
 
 function showTool(id, btn) {
