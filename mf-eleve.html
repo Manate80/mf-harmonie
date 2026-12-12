@@ -415,7 +415,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
     <div class="login-sub">Votre espace personnel</div>
     <div class="login-card">
       <label class="login-label">Votre identifiant (pseudo)</label>
-      <input class="login-input" id="l-id" type="text" placeholder="Ex: MOANA75" autocomplete="username" autocapitalize="characters">
+      <input class="login-input" id="l-id" type="text" placeholder="Ton pseudo (ex : Moana75)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label class="login-label">Votre code d'accès</label>
       <input class="login-input" id="l-code" type="password" placeholder="Votre code secret" autocomplete="current-password">
       <button class="login-btn" onclick="seConnecter()">Accéder à mon espace →</button>
@@ -846,7 +846,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
       </div>
       <div class="card">
         <div class="card-title">✏️ Mes informations</div>
-        <div class="fg"><label>Identifiant</label><input type="text" id="c-pseudo" maxlength="30" autocapitalize="characters"><div style="font-size:10px;color:var(--muted);margin-top:3px;">C'est ce nom que vous taperez pour vous connecter (sans doublon possible).</div></div>
+        <div class="fg"><label>Identifiant</label><input type="text" id="c-pseudo" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false"><div style="font-size:10px;color:var(--muted);margin-top:3px;">C'est ce nom que vous taperez pour vous connecter (sans doublon possible).</div></div>
         <div class="fg"><label>Nom & Prénom</label><input type="text" id="c-nom"></div>
         <div class="fg"><label>Téléphone</label><input type="tel" id="c-tel"></div>
         <div class="fg"><label>Email</label><input type="email" id="c-email"></div>
@@ -4402,12 +4402,24 @@ document.addEventListener('input', (e) => {
 
 // ══ LOGIN ══
 async function seConnecter() {
-  const id = (document.getElementById('l-id').value || '').trim().toUpperCase();
+  let id = String(document.getElementById('l-id').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').toUpperCase();
   const code = (document.getElementById('l-code').value || '').trim();
   document.getElementById('login-err').style.display = 'none';
   document.getElementById('login-pending').style.display = 'none';
 
   let el = null;
+  // 12 déc. 2026 : pseudo seul accepté (sans ELE_ / ABO_) : on essaie les deux auprès du serveur.
+  if (id && !/^(ELE|ABO|PROF)_/.test(id)) {
+    const essais = ['ELE_' + id, 'ABO_' + id]; let trouve = '';
+    try { if (window.mfAttendreAuth) await window.mfAttendreAuth(); } catch (e) {}
+    for (const e of essais) {
+      if (window.mfConnexionServeur && await window.mfConnexionServeur(e, code)) { trouve = e; break; }
+      let etat = ''; try { etat = sessionStorage.getItem('mf_conn_serveur') || ''; } catch (x) {}
+      if (/^échec/.test(etat)) break;
+    }
+    if (!trouve) ['eleves', 'abonnes'].some(c => { const x = LS.getArr(c).find(u => u && essais.indexOf(u.identifiant) >= 0 && (u.code === code || u.mdp === code)); if (x) trouve = x.identifiant; return !!x; });
+    id = trouve || essais[0];
+  }
 
   // 11 déc. 2026 : d'abord le serveur (vrai badge), ensuite la lecture de la fiche — les nouvelles règles
   // Firestore ne laisseront lire une fiche qu'avec le bon badge.

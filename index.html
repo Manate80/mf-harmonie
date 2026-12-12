@@ -421,7 +421,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
           <div class="form-group"><label>Email</label><input type="email" id="i-email" placeholder="tearii@email.pf"></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Pseudo * (identifiant connexion)</label><input type="text" id="i-pseudo" placeholder="TEARIIFA (3 à 20 : lettres, chiffres, - _)"></div>
+          <div class="form-group"><label>Pseudo * (identifiant connexion)</label><input type="text" id="i-pseudo" placeholder="TeariiFa (3 à 20 : lettres, chiffres, - _)"></div>
           <div class="form-group"><label>Pays *</label>
             <select id="i-pays-select" onchange="majPays()" style="width:100%;padding:10px;background:var(--card2);border:1px solid var(--border);color:var(--blanc);border-radius:4px;font-size:14px;margin-bottom:6px;">
               <option value="">-- Sélectionnez votre pays --</option>
@@ -545,7 +545,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
     <div id="conn-deja" style="display:none;"></div>
     <div class="connexion-card">
       <label class="conn-label">Identifiant</label>
-      <input type="text" class="conn-input" id="conn-id" placeholder="Ton pseudo (ex : ROMINA)" autocomplete="username" autocapitalize="characters">
+      <input type="text" class="conn-input" id="conn-id" style="text-transform:none;" placeholder="Ton pseudo (ex : Romina)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <label class="conn-label">Code d'accès</label>
       <input type="password" class="conn-input conn-input-code" id="conn-code" placeholder="••••" autocomplete="current-password">
       <div class="conn-err" id="conn-err">❌ Identifiant ou code incorrect. Vérifiez et réessayez.</div>
@@ -576,7 +576,7 @@ MF Harmonie des Îles ne s'arrête pas à un écran. Bientôt des événements c
         <div class="form-group"><label>Email *</label><input type="email" id="prof-email" placeholder="teiva@email.pf"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Pseudo / Identifiant *</label><input type="text" id="prof-pseudo" placeholder="TEIVAMF (3 à 20 : lettres, chiffres, - _)"></div>
+        <div class="form-group"><label>Pseudo / Identifiant *</label><input type="text" id="prof-pseudo" placeholder="TeivaMF (3 à 20 : lettres, chiffres, - _)"></div>
         <div class="form-group"><label>Code d'accès *</label><input type="password" id="prof-code" placeholder="Minimum 4 caractères"></div>
       </div>
       <div class="form-group" style="margin-bottom:16px;"><label>Diplômes et certifications musicales</label><input type="text" id="prof-diplomes" placeholder="Brevet, Conservatoire…"></div>
@@ -1253,13 +1253,14 @@ async function soumettre(){
   if(!email||!email.includes('@')){alert('Veuillez remplir une adresse email valide.');return;}
   if(!tel&&(typeInscription==='domicile'||typeInscription==='promo')){alert('Veuillez remplir votre numéro de téléphone.');return;}
   if(!commune){alert('Veuillez remplir votre pays / île / commune.');return;}
-  pseudo=window.mfPseudoPropre(pseudo).replace(/^(ELE|ABO|PROF)_/,'');
-  if(!window.mfPseudoValide(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
+  // 12 déc. 2026 : pseudo affiché tel qu'écrit ; l'identifiant (connexion) est sa forme propre en majuscules.
+  pseudo=pseudo.replace(/^(ELE|ABO|PROF)_/i,'').trim().replace(/\s+/g,' ');var pseudoId=window.mfPseudoPropre(pseudo);
+  if(!window.mfPseudoValide(pseudoId)||/[^A-Za-z0-9À-ÿ _-]/.test(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
   if(!code||code.length<4){alert('Le code doit faire minimum 4 caractères.');return;}
   if(code!==codeConf){alert('Les deux codes ne correspondent pas.');return;}
   // Identifiant avec préfixe selon le type : ABO_ pour en ligne, ELE_ pour domicile
   var prefixe = (typeInscription==='en-ligne') ? 'ABO_' : 'ELE_';
-  var identifiant=prefixe+pseudo.replace(/\s+/g,'_').toUpperCase();
+  var identifiant=prefixe+pseudoId;
   var btn=document.getElementById('btn-inscrip');
   if(btn){btn.disabled=true;btn.textContent='Envoi en cours...';}
   // Vérifier doublon dans la bonne collection
@@ -1330,7 +1331,7 @@ async function soumettre(){
   if(btn){btn.disabled=false;btn.textContent='Envoyer ma demande d\'inscription ✦';}
   document.getElementById('div-form').style.display='none';
   document.getElementById('div-confirm').style.display='block';
-  document.getElementById('confirm-id').textContent=identifiant.replace(/^(ELE|ABO|PROF)_/,'');
+  document.getElementById('confirm-id').textContent=pseudo;
   var champs={'confirm-nom':prenom+' '+nom,'confirm-formule':formule,'confirm-tel':tel,'confirm-email':email||'—','confirm-commune':commune||'—'};
   Object.keys(champs).forEach(id=>{var el=document.getElementById(id);if(el)el.textContent=champs[id];});
   var ribIban=document.getElementById('rib-iban');var ribBic=document.getElementById('rib-bic');var ribRef=document.getElementById('rib-ref');
@@ -1366,7 +1367,7 @@ function imprimerFiche(){var w=window.open('','_blank');w.document.write('<html>
 // 12 déc. 2026 : pseudo propre = sans accents, en majuscules, espaces → _ ; seulement A-Z, 0-9, - et _ ; 3 à 20 caractères.
 window.mfPseudoPropre=function(p){return String(p||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'_').toUpperCase();};
 window.mfPseudoValide=function(p){return /^[A-Z0-9_-]{3,20}$/.test(p);};
-window.MF_PSEUDO_AIDE='Pseudo : 3 à 20 caractères, seulement des lettres sans accent, des chiffres, - ou _ (pas d\'autre symbole).';
+window.MF_PSEUDO_AIDE='Pseudo : 3 à 20 caractères, seulement des lettres, des chiffres, des espaces, - ou _ (pas d\'autre symbole).';
 // ════ CONNEXION UNIQUE ════
 async function seConnecter(){
   var id=window.mfPseudoPropre(document.getElementById('conn-id').value);
@@ -1470,10 +1471,11 @@ async function soumettreProf(){
   var message=(document.getElementById('prof-message').value||'').trim();
   if(!prenom||!nom){alert('Veuillez remplir prénom et nom.');return;}
   if(!tel){alert('Veuillez remplir votre téléphone.');return;}
-  pseudo=window.mfPseudoPropre(pseudo).replace(/^(ELE|ABO|PROF)_/,'');
-  if(!window.mfPseudoValide(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
+  // 12 déc. 2026 : pseudo affiché tel qu'écrit ; l'identifiant (connexion) est sa forme propre en majuscules.
+  pseudo=pseudo.replace(/^(ELE|ABO|PROF)_/i,'').trim().replace(/\s+/g,' ');var pseudoId=window.mfPseudoPropre(pseudo);
+  if(!window.mfPseudoValide(pseudoId)||/[^A-Za-z0-9À-ÿ _-]/.test(pseudo)){alert(window.MF_PSEUDO_AIDE);return;}
   if(!code||code.length<4){alert('Le code doit faire minimum 4 caractères.');return;}
-  var identifiant='PROF_'+pseudo.replace(/\s+/g,'_').toUpperCase();
+  var identifiant='PROF_'+pseudoId;
   var doublon=false;
   if(window.verifierDoublon){doublon=await window.verifierDoublon(identifiant,'profs');}
   else{var p=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');doublon=p.some(x=>x.identifiant===identifiant);}
@@ -1482,7 +1484,7 @@ async function soumettreProf(){
   if(window.sauvegarderProfFirestore&&(await window.sauvegarderProfFirestore(profData))==='pris'){window._mfPseudoPris(null);return;}
   var profs=JSON.parse(localStorage.getItem('mfhi5_profs')||'[]');profs.push(profData);localStorage.setItem('mfhi5_profs',JSON.stringify(profs));
   document.getElementById('candid-form').style.display='none';
-  document.getElementById('prof-confirm-id').textContent=identifiant.replace(/^(ELE|ABO|PROF)_/,'');
+  document.getElementById('prof-confirm-id').textContent=pseudo;
   document.getElementById('candid-ok').style.display='block';
 }
 
