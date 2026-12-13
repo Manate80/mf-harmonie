@@ -9394,11 +9394,12 @@ body{padding-top:34px;}
     var x = EXOS[S.exo]; if (!x) return;
     var ch = x.ch, rate = plRate(), st = document.getElementById('pl-stage');
     if (k < 0) {
-      plArrows(-1); plInfo('Prêt ?  ' + (-k), true);
+      if (S.plMic) { window.mfMicBip(k === -4); MIC.cal = true; }
+      plArrows(-1); plInfo((S.plMic ? 'Ne joue pas encore…  ' : 'Prêt ?  ') + (-k), true);
       if (st && PL.cle !== 'ci') { st.innerHTML = plStageHtml(x, 0, 0); PL.cle = 'ci'; }
       return;
     }
-    if (k === 0) plInfo('', false);
+    if (k === 0) { plInfo('', false); if (S.plMic) { MIC.cal = false; MIC.seuil = MIC.calMax + 8; } }
     var tps = plTemps(x), bim = k % tps, idx = Math.floor(k / rate) % ch.length;
     var ghost = ((k + 1) % rate === 0) ? 0.4 : 0;   // doigts fantômes + flèches : uniquement le temps d'avant le changement
     if (S.plMic) window.mfMicBip(bim === 0); else clic(bim === 0);
@@ -9465,8 +9466,11 @@ body{padding-top:34px;}
     MIC.prev.push(db); if (MIC.prev.length > 8) MIC.prev.shift();
     var mini = Math.min.apply(null, MIC.prev);
     MIC.base = MIC.base < -99 ? db : MIC.base * 0.995 + Math.min(db, MIC.base + 3) * 0.005;   // bruit de fond, lent
+    // Pendant « Ne joue pas encore » : le micro n'entend que le bip et la pièce ; on retient le plus fort,
+    // et ensuite un coup doit être nettement au-dessus (seuil = ce maximum + 8 dB)
+    if (MIC.cal) { if (db > MIC.calMax) MIC.calMax = db; return; }
     // un coup de ukulélé : forte montée dans les graves-médiums, plus fort que l'aigu (le bip, lui, est surtout dans l'aigu)
-    if (db - mini > 9 && db > MIC.base + 10 && db > MIC.haut + 3 && t - MIC.last > 110) {
+    if (db - mini > 9 && db > MIC.base + 10 && db > MIC.seuil && db > MIC.haut + 3 && t - MIC.last > 110) {
       MIC.last = t; var o = { t:t - 15, ch:null }; MIC.onsets.push(o);
       setTimeout(function(){ try { if (MIC.on) o.ch = micChroma(); } catch(e){} }, 90);
       if (MIC.onsets.length > 400) MIC.onsets.splice(0, 100);
@@ -9488,7 +9492,7 @@ body{padding-top:34px;}
       MIC.an = ctx.createAnalyser(); MIC.an.fftSize = 2048; MIC.an.smoothingTimeConstant = 0;
       MIC.an2 = ctx.createAnalyser(); MIC.an2.fftSize = 8192; MIC.an2.smoothingTimeConstant = 0;
       src.connect(MIC.an); src.connect(MIC.an2);
-      MIC.on = true; MIC.onsets = []; MIC.prev = []; MIC.base = -100; MIC.res = {}; MIC.ok = false;
+      MIC.on = true; MIC.onsets = []; MIC.prev = []; MIC.base = -100; MIC.res = {}; MIC.ok = false; MIC.cal = false; MIC.calMax = -100; MIC.seuil = -100;
       MIC.timer = setInterval(micPoll, 10);
       return true;
     } catch(e) { toast('🎤 Micro non disponible ou refusé'); S.plMic = false; return false; }
@@ -9505,13 +9509,12 @@ body{padding-top:34px;}
     // retard du micro : médiane des écarts des coups proches des temps
     var ec = []; MIC.onsets.forEach(function(o){ var j = Math.round((o.t - PL.t0) / ms); if (j >= 0) { var d = o.t - (PL.t0 + j * ms); if (Math.abs(d) < ms * 0.4) ec.push(d); } });
     ec.sort(function(a, b){ return a - b; }); var lat = ec.length >= 4 ? ec[Math.floor(ec.length / 2)] : 0; lat = Math.max(-60, Math.min(250, lat));
-    var best = null; MIC.onsets.forEach(function(o){ var d = Math.abs(o.t - (tb + lat)); if (d <= tol && (!best || d < best.d)) best = { d:d, o:o }; });
-    var ch = x.ch, att = ch[Math.floor(k / rate) % ch.length], r = { coup:!!best, acc:null };
-    if (best && best.o.ch) {
-      var sc = {}; ch.forEach(function(a){ sc[a] = cos(best.o.ch, accChroma(a)); });
-      var top = ch.slice().sort(function(a, b){ return sc[b] - sc[a]; })[0];
-      r.acc = (top === att);
-    }
+    var ch = x.ch, att = ch[Math.floor(k / rate) % ch.length];
+    // un coup ne compte que s'il sonne comme un accord de ukulélé (ressemblance >= 0,65 avec un accord de l'exercice)
+    function note(o){ if (!o.ch) return null; if (o.sc == null) { o.sc = {}; o.max = 0; ch.forEach(function(a){ var v = cos(o.ch, accChroma(a)); o.sc[a] = v; if (v > o.max) o.max = v; }); } return o.max; }
+    var best = null; MIC.onsets.forEach(function(o){ var d = Math.abs(o.t - (tb + lat)); var m = note(o); if (d <= tol && m !== null && m >= 0.65 && (!best || d < best.d)) best = { d:d, o:o }; });
+    var r = { coup:!!best, acc:null };
+    if (best) { var top = ch.slice().sort(function(a, b){ return best.o.sc[b] - best.o.sc[a]; })[0]; r.acc = (top === att); }
     MIC.res[k] = r;
     var a = document.getElementById('pl-a' + (k % plTemps(x)));
     if (a) { a.style.color = !r.coup ? '#e74c3c' : (r.acc === false ? '#f39c12' : '#4caf50'); a.style.opacity = 1; }
@@ -9551,8 +9554,8 @@ body{padding-top:34px;}
     stopMetroCard();
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){}
     try { var c = getAudioCtx(); if (c && c.state === 'suspended') c.resume(); } catch(e){}
-    var go = function(){ PL.on = true; PL.k = -3; PL.cle = ''; PL.t0 = 0; plBtn(true); plTick(); };
-    if (S.plMic) { micStart().then(function(ok){ if (ok) { MIC.onsets = []; MIC.res = {}; MIC.ok = false; } go(); }); } else go();
+    var go = function(){ PL.on = true; PL.k = S.plMic ? -4 : -3; PL.cle = ''; PL.t0 = 0; plBtn(true); plTick(); };
+    if (S.plMic) { micStart().then(function(ok){ if (ok) { MIC.onsets = []; MIC.res = {}; MIC.ok = false; MIC.calMax = -100; MIC.seuil = 999; } go(); }); } else go();
   };
   function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); try { majValider(); } catch(e){} }
   window.mfShExo = function(i){ stopMetro(); var x = EXOS[i]; if (x && !exoOuvert(x)) return; S.exo = (S.exo === i) ? null : i; rafraichir(); };
@@ -9585,7 +9588,7 @@ body{padding-top:34px;}
       + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + (plTemps(x) === 3 ? [0, 1, 2] : [0, 1, 2, 3]).map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (mes === 2 ? '1-2' : (i + 1)) + '</div></div>'; }).join('') + '</div>'
       + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
       + '<button class="sh-btn ' + (S.plMic ? 'on' : '') + '" style="width:100%;margin-bottom:8px;" onclick="mfShMic()">' + (S.plMic ? '🎤 Micro activé (essai) : touche pour l’enlever' : '🎤 Vérifier mon jeu au micro (essai)') + '</button>'
-      + (S.plMic ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.4;">Pièce calme, ukulélé accordé, téléphone posé devant toi. Le son de l’accord et la voix sont coupés ; le bip reste (mieux avec des écouteurs). Flèche verte = coup à l’heure et bon accord, orange = mauvais accord, rouge = pas de coup.</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><div id="pl-mic-lv" style="width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.15);"></div><div id="pl-mic-sc" style="font-size:13px;">En attente des premiers coups…</div></div>' : '')
+      + (S.plMic ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.4;">Pièce calme, ukulélé accordé, téléphone posé devant toi. Ne joue pas pendant « Ne joue pas encore 4, 3, 2, 1 » : le micro écoute le bip pour l’ignorer. Le son de l’accord et la voix sont coupés ; le bip reste (mieux avec des écouteurs). Flèche verte = coup à l’heure et bon accord, orange = mauvais accord, rouge = pas de coup.</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><div id="pl-mic-lv" style="width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.15);"></div><div id="pl-mic-sc" style="font-size:13px;">En attente des premiers coups…</div></div>' : '')
       + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button><div id="pl-valider"></div></div>';
   }
 
