@@ -7224,6 +7224,24 @@ function renderStarterExosEl(el, boxId, col) {
       h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox"' + (r[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + col + '\',\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle + '\',this.checked)">' + nom + '</label>';
     });
   });
+  // Débutant : parcours par rythme (mêmes clés que parcoursEtapes dans mf-eleve-test.html : 'd|Rythme|1..4' et 'd|Rythme|c2..')
+  const deb = STARTER_NIVEAUX.find(n => n.nom === 'Débutant');
+  if (deb) {
+    h += '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px;">🌱 Starter · Débutant (étapes réussies)</div>'
+      + '<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Rien ne bloque entre les étapes. Tout coché = l’Intermédiaire s’ouvre.</p>';
+    const NOMS = { '1': 'La frappe seule (sur C)', '2': 'La frappe sur C, Am, F, G7', '3': '1er chant : structure et nouvel accord', '4': '1er chant : accord sur la bonne syllabe' };
+    deb.ry.forEach(([r, tot]) => {
+      const et = ['1', '2', '3', '4']; for (let n = 2; n <= tot; n++) et.push('c' + n);
+      const nb = et.filter(e => r_ok(r, e)).length;
+      h += '<details style="margin:4px 0;"><summary style="font-size:12px;font-weight:700;cursor:pointer;">' + r + ' · ' + nb + '/' + et.length + '</summary>';
+      et.forEach(e => {
+        const cle = 'd|' + r + '|' + e;
+        h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0 3px 10px;cursor:pointer;"><input type="checkbox"' + ((el.starterReussis || {})[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + col + '\',\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle.replace(/'/g, "\\'") + '\',this.checked)">' + (NOMS[e] || ('Chant ' + e.slice(1))) + '</label>';
+      });
+      h += '</details>';
+    });
+  }
+  function r_ok(rythme, e) { return (el.starterReussis || {})['d|' + rythme + '|' + e] === true; }
   box.innerHTML = h;
 }
 // col = 'eleves' (élèves physiques, fiche Élèves) ou 'abonnes' (abonnés en ligne, fiche Abonné)

@@ -9186,6 +9186,78 @@ body{padding-top:34px;}
           }).join('') : '');
     }).join('');
   }
+
+  // ── Débutant : parcours par rythme (13 déc. 2026, méthode de Manate). Pour chaque rythme, dans l'ordre :
+  //    1. la frappe seule (sur C) ; 2. la frappe sur C, Am, F, G7 ; 3. le 1er chant : structure, nouvel accord, vidéo ;
+  //    4. le chant : changer d'accord sur la bonne syllabe ; puis les chants suivants du rythme.
+  //    Rien ne bloque entre les étapes ; tout réussi (tous les rythmes) = l'Intermédiaire s'ouvre.
+  //    Réussi = « J'ai réussi » de l'élève ou case du prof dans l'admin : starterReussis['d|Boléro|1'] … ──
+  function parcoursEtapes(N, x){
+    var r = x[0], tot = x[2] || 3;
+    var l = [['1', 'La frappe du ' + r.toLowerCase(), 'Le pattern seul, sur l’accord C, avec le métronome'],
+             ['2', 'La frappe sur C, Am, F, G7', 'Le même pattern, avec les 4 accords maîtrisés'],
+             ['3', '1er chant : la structure et le nouvel accord', 'Les parties du chant, les changements d’accords, avec la vidéo'],
+             ['4', '1er chant : l’accord sur la bonne syllabe', 'Changer d’accord en suivant les paroles']];
+    for (var n = 2; n <= tot; n++) l.push(['c' + n, 'Chant ' + n, '']);
+    return l.map(function(e){ return { cle:'d|' + r + '|' + e[0], n:e[0], t:e[1], d:e[2] }; });
+  }
+  function toutesEtapesDebutant(){ var l = []; (NIVD.debutant.ry || []).forEach(function(x){ l = l.concat(parcoursEtapes(NIVD.debutant, x)); }); return l; }
+  function accordsDuChant(id){
+    var c = (LS.getArr('chansons') || []).find(function(x){ return String(x.id) === String(id); }); if (!c) return [];
+    var l = [], d = null; try { d = c.videoData ? JSON.parse(c.videoData) : null; } catch(e){}
+    if (d && Array.isArray(d.mesures)) d.mesures.forEach(function(m){ (m && m.temps || []).forEach(function(a){ if (a && l.indexOf(a) < 0) l.push(a); }); });
+    else String(Array.isArray(c.accords) ? c.accords.join(',') : (c.accords || '')).split(/[,;\s]+/).forEach(function(a){ if (a && l.indexOf(a) < 0) l.push(a); });
+    return l;
+  }
+  window.mfShEtapeOk = function(cle){
+    var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_starter_reussis') || '{}') || {}; } catch(e){}
+    o[cle] = true; try { localStorage.setItem('mf_test_starter_reussis', JSON.stringify(o)); } catch(e){}
+    try {
+      if (eleveActif) {
+        eleveActif.starterReussis = Object.assign({}, eleveActif.starterReussis || {}); eleveActif.starterReussis[cle] = true;
+        var fn = eleveActif.typeInscription === 'en-ligne' ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
+        if (fn && eleveActif.identifiant) { try { _signalerEcritureLocale(); } catch(e){} fn(eleveActif.identifiant, { starterReussis:eleveActif.starterReussis }).catch(function(){ toast('⚠ Échec de la sauvegarde'); }); }
+      }
+    } catch(e){}
+    stopMetro(); toast('✅ Bravo ! Étape réussie'); rafraichir();
+  };
+  window.mfShEtape = function(cle){ stopMetro(); S.etape = (S.etape === cle) ? null : cle; S.rxOpen = null; rafraichir(); };
+  function etapeContenu(N, x, e){
+    var r = x[0], sauve = lireChants(), id1 = sauve[N.nom + '|' + r + '|1'], h = '';
+    if (e.n === '1' || e.n === '2') { var k = 'dp|' + r + '|' + e.n; S.rxOpen = k; h = rxPanel(k); }
+    else if (e.n === '3' || e.n === '4') {
+      if (!id1 || !titreChant(id1)) h = '<p style="font-size:13px;color:var(--muted);">Le 1er chant du ' + esc(r.toLowerCase()) + ' arrive bientôt.</p>';
+      else {
+        var nv = accordsDuChant(id1).filter(function(a){ return D_PAS.indexOf(a) < 0; });
+        h = '<div class="sh-chant"><span class="pl" onclick="mfShOuvrirChant(\'' + String(id1).replace(/'/g, "\\'") + '\')">▶</span><span style="flex:1;cursor:pointer;" onclick="mfShOuvrirChant(\'' + String(id1).replace(/'/g, "\\'") + '\')">' + esc(titreChant(id1)) + '</span></div>';
+        if (e.n === '3') h += (nv.length ? '<div class="sh-sec" style="margin-top:8px;">Nouvel accord dans ce chant</div>' + accDirect(nv, true) : '')
+          + '<p style="font-size:12px;color:var(--muted);margin:6px 0;line-height:1.5;">Ouvre le chant : regarde la vidéo, repère les parties (couplet, refrain, pont, ending) et les changements d’accords. Un accord entre parenthèses mène à la partie suivante. L’onglet « Exercice » du chant fait tourner ses accords avec le rythme.</p>';
+        else h += '<p style="font-size:12px;color:var(--muted);margin:6px 0;line-height:1.5;">Ouvre le chant, joue en suivant les paroles et pose chaque accord sur la bonne syllabe.</p>';
+      }
+    } else {
+      var n = parseInt(e.n.slice(1), 10), id = sauve[N.nom + '|' + r + '|' + n], t = id ? titreChant(id) : null;
+      h = t ? '<div class="sh-chant"><span class="pl" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">▶</span><span style="flex:1;cursor:pointer;" onclick="mfShOuvrirChant(\'' + String(id).replace(/'/g, "\\'") + '\')">' + esc(t) + '</span></div>'
+            : '<p style="font-size:13px;color:var(--muted);">Ce chant arrive bientôt.</p>';
+    }
+    var ok = estReussi(e.cle);
+    return '<div style="margin:0 0 12px;padding:10px;border:1px solid rgba(201,146,42,.25);border-radius:10px;">' + h
+      + (ok ? '<div style="text-align:center;color:#4caf50;font-weight:700;margin-top:8px;">✅ Étape réussie</div>'
+            : '<button class="sh-btn" style="width:100%;margin-top:8px;border-color:#4caf50;color:#4caf50;" onclick="mfShEtapeOk(\'' + e.cle.replace(/'/g, "\\'") + '\')">✅ J’ai réussi</button>') + '</div>';
+  }
+  function parcoursRythmes(N){
+    return (N.ry || []).map(function(x, i){
+      var k = 'r' + N.nom + i, o = !!S.ouv[k], et = parcoursEtapes(N, x), nok = et.filter(function(e){ return estReussi(e.cle); }).length;
+      var tete = '<div class="ap-bloc" onclick="mfShOuv(\'' + k + '\')"><div class="ap-i">🎶</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1]) + '</div></div>'
+        + '<div style="font-size:13px;font-weight:700;margin-right:10px;color:' + (nok >= et.length ? '#4caf50' : 'var(--orL)') + ';">' + nok + '/' + et.length + '</div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>';
+      if (!o) return tete;
+      return tete + '<div style="margin:0 0 10px 12px;">' + et.map(function(e){
+        var ok = estReussi(e.cle), op = S.etape === e.cle;
+        return '<div class="ap-bloc" onclick="mfShEtape(\'' + e.cle.replace(/'/g, "\\'") + '\')"><div class="ap-i">' + (ok ? '✅' : (/^c/.test(e.n) ? '🎵' : e.n + '.')) + '</div><div style="flex:1;"><div class="ap-t">' + esc(e.t) + '</div>' + (e.d ? '<div class="ap-d">' + esc(e.d) + '</div>' : '') + '</div><div style="color:var(--muted);font-size:20px;">' + (op ? '⌃' : '⌄') + '</div></div>'
+          + (op ? etapeContenu(N, x, e) : '');
+      }).join('') + '</div>';
+    }).join('');
+  }
+  function progDebutant(){ var l = toutesEtapesDebutant(), n = l.filter(function(e){ return estReussi(e.cle); }).length; return { n:n, t:l.length }; }
   function onglets(){
     var T = [['accueil','Accueil'],['outil:dictionnaire','Diagrammes'],['outil:frappes','Patterns'],['outil:metronome','Métronome'],['outil:accordeur','Accordeur'],['outil:lexique-global','Lexique'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(niv:)?(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
@@ -9647,11 +9719,12 @@ body{padding-top:34px;}
       var bbb = { rythme:'Bas, bas, bas', pattern:new Array(mes + 1).join('B'), mesure:mes };
       return { first:first, rest:[bbb].concat(rest), all:first.concat([bbb], rest), l1:'Rythme du chant', l2:'Autres (dont « Bas, bas, bas »)' };
     }
-    var nm = ((NIVD[k] && NIVD[k].ry) || []).map(function(x){ return normR(x[0]); });
+    var nm = /^dp\|/.test(k) ? [normR(k.split('|')[1])] : ((NIVD[k] && NIVD[k].ry) || []).map(function(x){ return normR(x[0]); });
     all.forEach(function(p){ var r = normR(p.rythme); (nm.some(function(n){ return r === n || r.indexOf(n) === 0 || n.indexOf(r) === 0; }) ? first : rest).push(p); });
     return { first:first, rest:rest, all:first.concat(rest), l1:'Rythmes de ce niveau', l2:'Autres patterns' };
   }
   function rxChords(k){
+    if (/^dp\|/.test(k)) return /\|1$/.test(k) ? ['C'] : ['C', 'Am', 'F', 'G7'];   // parcours Débutant : étape 1 sur C, étape 2 sur les 4 accords
     var n = rxE(k).n || 4, base = n === 2 ? ['C', 'G7'] : n === 3 ? ['C', 'F', 'G7'] : ['C', 'Am', 'F', 'G7'], t = S['ton_rx_' + k] || 'C';
     return base.map(function(a){ return transpo(a, t); });
   }
@@ -9827,7 +9900,7 @@ body{padding-top:34px;}
     h += '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Le rythme à travailler :</div>'
       + '<select onchange="mfShRxPat(this.value,' + qk + ')" style="width:100%;padding:8px;margin-bottom:10px;background:var(--card2);color:var(--text,#fff);border:1px solid var(--border);border-radius:6px;font-size:14px;">'
       + (L.first.length ? '<optgroup label="' + L.l1 + '">' + L.first.map(opt).join('') + '</optgroup>' : '') + (L.rest.length ? '<optgroup label="' + L.l2 + '">' + L.rest.map(opt).join('') + '</optgroup>' : '') + '</select>';
-    if (!isSong) {
+    if (!isSong && !/^dp\|/.test(k)) {
       var cles = ['C', 'D', 'E', 'F', 'G', 'A', 'B'], t = S['ton_rx_' + k] || 'C';
       h += '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Tonalité :</div>'
         + '<div class="sh-row" style="flex-wrap:wrap;margin-bottom:8px;">' + cles.map(function(x){ return '<button class="sh-btn ' + (t === x ? 'on' : '') + '" style="min-width:44px;" onclick="mfShTon(\'rx_' + k + '\',\'' + x + '\')">' + x + '</button>'; }).join('') + '</div>'
@@ -9914,8 +9987,10 @@ body{padding-top:34px;}
       h = '<div class="card-title">' + ICO[k2] + ' ' + N.nom + '</div>'
         + '<div class="sh-sec" style="cursor:pointer;" onclick="mfShOuv(\'crit' + k2 + '\')">' + (S.ouv['crit' + k2] ? '▾' : '▸') + ' Ce que tu travailles</div>' + (S.ouv['crit' + k2] ? liste(N.crit) : '')
         + accordsNiv(k2)
-        + '<div class="sh-sec">Rythmes et chants</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Les chants déjà vus restent là : on les reprend souvent, et ils sont maîtrisés par cœur à la fin du Confirmé.</p>' + rythmes(N)
-        + '<div class="sh-sec">Exercices</div>' + ((k2 === 'intermediaire' || k2 === 'confirme') ? rxHtml(k2) : '') + liste(N.ex)
+        + (k2 === 'debutant'
+          ? barreDeb() + '<div class="sh-sec">Mon parcours, rythme par rythme</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Pour chaque rythme : la frappe, la frappe sur C, Am, F, G7, le 1er chant (structure, nouvel accord, bonne syllabe), puis les autres chants. Rien ne bloque : tu peux avancer et revenir.</p>' + parcoursRythmes(N)
+          : '<div class="sh-sec">Rythmes et chants</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Les chants déjà vus restent là : on les reprend souvent, et ils sont maîtrisés par cœur à la fin du Confirmé.</p>' + rythmes(N)
+            + '<div class="sh-sec">Exercices</div>' + ((k2 === 'intermediaire' || k2 === 'confirme') ? rxHtml(k2) : '') + liste(N.ex))
         + '<div class="sh-note" style="margin-top:12px;">' + esc(N.note) + '</div>';
     }
     pg.innerHTML = onglets() + '<div class="card card-or">' + h + '</div>';
@@ -9936,11 +10011,12 @@ body{padding-top:34px;}
     if (k === 'pas') return true;
     var n = ORDRE_NIV.indexOf(nivEleve()); if (n >= ORDRE_NIV.indexOf(k)) return true;   // niveau mis par le prof dans la fiche
     if (k === 'debutant') return EXOS_V.every(function(x){ return estReussi(x.cle); });   // Premiers pas réussis (les 5 validations)
+    if (k === 'intermediaire') { var p = progDebutant(); return nivOuvert('debutant') && p.t > 0 && p.n >= p.t; }   // tout le parcours Débutant réussi
     return false;
   }
   function blocNiv(ico, t, d, k, act){
     if (nivOuvert(k)) return bloc(ico, t, d, act);
-    var msg = k === 'debutant' ? 'Réussis d’abord tous les exercices des Premiers pas' : 'S’ouvre avec ton professeur, quand le niveau d’avant est acquis';
+    var msg = k === 'debutant' ? 'Réussis d’abord tous les exercices des Premiers pas' : k === 'intermediaire' ? 'Réussis d’abord tout le parcours du Débutant (ou ton professeur l’ouvre)' : 'S’ouvre avec ton professeur, quand le niveau d’avant est acquis';
     return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + msg + '</div></div></div>';
   }
   // Progression des Premiers pas : exercices réussis sur le total, avec une barre
@@ -9950,6 +10026,12 @@ body{padding-top:34px;}
     return '<div style="margin:0 0 14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Ma progression</span><b style="color:' + (fini ? '#4caf50' : 'var(--orL)') + ';">' + p.n + '/' + p.t + ' exercices réussis</b></div>'
       + '<div style="height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;"><div style="height:100%;width:' + pc + '%;background:' + (fini ? '#4caf50' : 'var(--or)') + ';"></div></div>'
       + (fini ? '<div style="font-size:12px;color:#4caf50;margin-top:4px;">Bravo ! Le Débutant est ouvert.</div>' : '') + '</div>';
+  }
+  function barreDeb(){
+    var p = progDebutant(), pc = p.t ? Math.round(p.n / p.t * 100) : 0, fini = p.t && p.n >= p.t;
+    return '<div style="margin:0 0 14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Ma progression</span><b style="color:' + (fini ? '#4caf50' : 'var(--orL)') + ';">' + p.n + '/' + p.t + ' étapes réussies</b></div>'
+      + '<div style="height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;"><div style="height:100%;width:' + pc + '%;background:' + (fini ? '#4caf50' : 'var(--or)') + ';"></div></div>'
+      + (fini ? '<div style="font-size:12px;color:#4caf50;margin-top:4px;">Bravo ! L’Intermédiaire est ouvert.</div>' : '') + '</div>';
   }
   function niveauxBlocs(){
     var p = progPas();
