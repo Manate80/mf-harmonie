@@ -6473,8 +6473,8 @@ window.addEventListener('load', function() {
 // Enregistrés dans Firebase : config/starter_chants = { list: [{ k: 'Débutant|Boléro|1', id: '<id chanson>' }, …] }
 // Les niveaux, rythmes et nombres de cases doivent rester ceux de NIVD dans mf-eleve-test.html.
 const STARTER_NIVEAUX = [
-  { nom: 'Débutant', ry: [['Boléro', 6], ['Hula', 6], ['Valse', 6], ['Marche', 4]] },
-  { nom: 'Intermédiaire', ry: [['Slow rock', 6], ['Reggae', 6], ['Swing (provisoire)', 3], ['Marche', 2], ['Kaina', 4]] },
+  { nom: 'Débutant', ry: [['Boléro', 6], ['Hula', 6], ['Marche', 6], ['Valse', 6], ['Reggae', 6], ['Slow', 3]] },
+  { nom: 'Intermédiaire', ry: [['Slow', 3], ['Slow rock', 6], ['Swing (provisoire)', 3], ['Kaina', 4]] },
   { nom: 'Confirmé', ry: [['Boléro', 4], ['Hula', 4], ['Valse', 4], ['Marche', 4], ['Slow rock', 4], ['Reggae', 4], ['Kaina', 6], ['Tāmure', 3], ['ʻŪte', 3], ['Pātaʻutaʻu', 3]] }
 ];
 let _starterOuverts = {};
@@ -7206,22 +7206,21 @@ function renderEleves(){
   // (c-eleve supprimé — agenda privé utilise c-label en saisie libre)
 }
 // ══ Starter, Premiers pas : exercices réussis (l'élève valide lui-même ; le prof peut cocher ou décocher ici) ══
-// Mêmes exercices et mêmes clés que ETAPES dans mf-eleve-test.html ('p' + étape + '-' + n°). false = rebloqué.
+// Mêmes exercices et mêmes clés que VALID dans mf-eleve-test.html ('v0' à 'v4', dans l'ordre). false = rebloqué.
+// (13 déc. 2026 : validation = la suite complète C, Am, F, G7 en 5 façons ; les anciennes clés 'p…' ne servent plus.)
 const STARTER_EXOS = [
-  { t: 'Étape 1 · Deux accords', ex: ['C ↔ G7', 'C ↔ F', 'F ↔ G7', 'C ↔ Am'] },
-  { t: 'Étape 2 · Trois accords', ex: ['C, F, G7', 'C, Am, G7', 'Am, F, G7'] },
-  { t: 'Étape 3 · Quatre accords', ex: ['C, Am, F, G7'] }
+  { t: 'Suite complète C, Am, F, G7', ex: ['4 temps · 1 mesure', '4 temps · ½ mesure', '3 temps · 1 mesure', '2 temps · 1 mesure', '2 temps · ½ mesure'] }
 ];
 function renderStarterExosEl(el, boxId, col) {
   col = col || 'eleves';
   const box = document.getElementById(boxId || 'mel-starter-exos'); if (!box || !el) return;
   const r = el.starterReussis || {};
   let h = '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">🎯 Starter · Premiers pas (exercices réussis)</div>'
-    + '<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">L’élève valide lui-même après 2 minutes de jeu. Coche pour débloquer, décoche pour rebloquer. Une étape s’ouvre quand toute l’étape d’avant est cochée.</p>';
+    + '<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">L’élève valide lui-même après 2 minutes de jeu. Coche pour débloquer, décoche pour rebloquer. Un exercice s’ouvre quand celui d’avant est coché ; les 5 cochés ouvrent le Débutant.</p>';
   STARTER_EXOS.forEach((e, n) => {
     h += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px;">' + e.t + '</div>';
     e.ex.forEach((nom, j) => {
-      const cle = 'p' + n + '-' + j;
+      const cle = 'v' + j;
       h += '<label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;"><input type="checkbox"' + (r[cle] === true ? ' checked' : '') + ' onchange="starterExoCocher(\'' + col + '\',\'' + String(el.id).replace(/'/g, "\\'") + '\',\'' + cle + '\',this.checked)">' + nom + '</label>';
     });
   });

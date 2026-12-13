@@ -9019,23 +9019,23 @@ body{padding-top:34px;}
   var timer = null, tick = 0, actx = null;
   var ACC = {
     pas:[['C','Le plus simple pour commencer'],['Am','Presque pareil, un doigt'],['F','Un peu plus de doigts'],['G7','Pour bien tourner']],
-    debutant:[['C','Vu en premiers pas, ici on le maîtrise'],['Am','Vu en premiers pas, ici on le maîtrise'],['F','Vu en premiers pas, ici on le maîtrise'],['G7','Vu en premiers pas, ici on le maîtrise'],['Em','Nouveau'],['Dm','Nouveau'],['E7','Nouveau'],['G','Nouveau'],['A','Nouveau'],['D','Nouveau']],
-    intermediaire:[['D','Tonalité de D'],['E','Tonalité de E'],['F','Tonalité de F'],['G','Tonalité de G'],['A','Tonalité de A'],['B','Tonalité de B']],
-    confirme:[]
+    debutant:[['C','Vu en premiers pas, ici on le maîtrise'],['Am','Vu en premiers pas, ici on le maîtrise'],['F','Vu en premiers pas, ici on le maîtrise'],['G7','Vu en premiers pas, ici on le maîtrise'],['C7','Nouveau'],['Em','Nouveau'],['Dm','Nouveau'],['E7','Nouveau'],['G','Nouveau'],['A','Nouveau'],['D','Nouveau']],
+    intermediaire:[['D','Tonalité de D'],['F','Tonalité de F'],['G','Tonalité de G'],['A','Tonalité de A']],
+    confirme:[['E','Tonalité de E'],['B','Tonalité de B']]
   };
   var NIVD = {
     pas:{ nom:'Les premiers pas', crit:['Posture : bien tenir l’ukulélé, doigts à l’arrière du manche, sans crispation','Repères : les mesures, les tempos et les explications de base','Premiers accords : placer et passer C, Am, F, G7','Métronome et flèches : tenir bas, bas, bas… C’est la phase la plus importante : elle donne l’oreille pour tenir un temps et une mesure réguliers','Premiers changements d’accord : par exemple C puis G7, 2 mesures chacun (8 temps), en boucle : on compte 1-2-3-4, 1-2-3-4 et on apprend la différence entre le temps et la mesure'],
       note:'Il y a peu de choses ici, mais c’est le plus important : ça débloque tout le reste. Quand ces bases sont posées, tu passes au Débutant.',
       },
-    debutant:{ nom:'Débutant', crit:['Perfectionner : le maintien, les doigts, le temps et les mesures','Tout se joue en tonalité de C : maîtriser C, Am, F, G7, puis apprendre Em, Dm, E7, G, A et D, avec la frappe','Rien n’est bloqué : si un chant demande un autre accord, tu peux l’apprendre, et il apparaît tout seul quand tu ouvres le chant','Jouer et chanter simplement : une frappe simple, les premiers essais de voix, les premiers chants avec plaisir','Aborder les rythmes du niveau : boléro, hula, valse à la tahitienne, et la marche en découverte','À savoir : plus tard (Intermédiaire, puis Confirmé), tu devras apprendre des chants par cœur. Commence dès maintenant à retenir les premiers'],
-      note:'Si la marche ou le placement des doigts n’est pas encore à 100 %, ce n’est pas bloquant : tu les verrouilles en début d’Intermédiaire.',
-      ry:[['Boléro','6 chants',6],['Hula','6 chants',6],['Valse','6 chants',6],['Marche','4 chants : on la découvre, sans pression',4]],
+    debutant:{ nom:'Débutant', crit:['Perfectionner : le maintien, les doigts, le temps et les mesures','Tout se joue en tonalité de C : maîtriser C, Am, F, G7, puis apprendre C7, Em, Dm, E7, G, A et D, avec la frappe','Rien n’est bloqué : si un chant demande un autre accord, tu peux l’apprendre, et il apparaît tout seul quand tu ouvres le chant','Jouer et chanter simplement : une frappe simple, les premiers essais de voix, les premiers chants avec plaisir','Les rythmes du niveau, à la tahitienne : boléro, hula, marche, valse et reggae, et le slow en découverte','À savoir : plus tard (Intermédiaire, puis Confirmé), tu devras apprendre des chants par cœur. Commence dès maintenant à retenir les premiers'],
+      note:'Si un exercice te bloque, continue les autres et reviens-y plus tard : rien ne bloque dans le niveau. Pour monter en Intermédiaire, tout doit être réussi.',
+      ry:[['Boléro','6 chants',6],['Hula','6 chants',6],['Marche','6 chants',6],['Valse','6 chants',6],['Reggae','6 chants',6],['Slow','3 chants : découverte',3]],
+      ex:['Pour chaque rythme, dans l’ordre :','1. La frappe du rythme (le pattern)','2. La frappe sur les accords maîtrisés : C, Am, F, G7','3. Le 1er chant et son nouvel accord : la structure, les changements d’accords, avec la vidéo','4. Le chant : changer d’accord en suivant les paroles, sur la bonne syllabe','5. Les 5 chants suivants du rythme'] },
+    intermediaire:{ nom:'Intermédiaire', crit:['Verrouiller la marche, le maintien et le placement des doigts','Vraie base du chant : la voix entre sur le morceau','Reprendre des chants déjà vus et les jouer dans les tonalités D, F, G et A : comprendre la logique de la transposition (E et B viennent en Confirmé)','Premiers pas vers les intros, petits solos et fins','Le par cœur commence : avec les premiers chants de hula du Débutant, pour travailler l’oreille','Découvrir le kaina, sans pression'],
+      note:'Si un exercice te bloque, continue les autres et reviens-y plus tard. Le nom « Swing » est provisoire : un mélange de bossa et de zouk love, plus posé.',
+      ry:[['Slow','à définir',3],['Slow rock','à définir',6],['Swing (provisoire)','à définir',3],['Kaina','découverte : à définir',4]],
       ex:['Exercices à venir'] },
-    intermediaire:{ nom:'Intermédiaire', crit:['Verrouiller la marche, le maintien et le placement des doigts','Vraie base du chant : la voix entre sur le morceau','Jouer dans les tonalités D, E, F, G, A, B et comprendre la logique de la transposition. Pas besoin de tout maîtriser pour passer en Confirmé : B et E, plus difficiles, se travaillent aussi en Confirmé','Premiers pas vers les intros, petits solos et fins','Le par cœur commence : avec les premiers chants de hula du Débutant, pour travailler l’oreille','Découvrir le kaina, sans pression'],
-      note:'Le nom « Swing » est provisoire : il regroupera des rythmes plus posés (bossa, zouk love, marches lentes), à préciser.',
-      ry:[['Slow rock','6 chants',6],['Reggae','6 chants',6],['Swing (provisoire)','à définir',3],['Marche','+2 chants, soit 6 au total : on la consolide',2],['Kaina','4 chants : découverte',4]],
-      ex:['Exercices à venir'] },
-    confirme:{ nom:'Confirmé', crit:['Peu de nouveaux accords','Révision des rythmes d’avant : la frappe, les mesures, pour voir que rien n’est oublié','Gros travail sur les solos, intros et fins de chaque chant','Arrangements personnels à l’oreille, pour te faire plaisir','Tonalités B et E, si elles ne sont pas encore faites','Le par cœur est obligatoire : cap, les chants maîtrisés par cœur à la fin du niveau'],
+    confirme:{ nom:'Confirmé', crit:['Peu de nouveaux accords','Révision des rythmes d’avant : la frappe, les mesures, pour voir que rien n’est oublié','Gros travail sur les solos, intros et fins de chaque chant','Arrangements personnels à l’oreille, pour te faire plaisir','Tonalités E et B','Le par cœur est obligatoire : cap, les chants maîtrisés par cœur à la fin du niveau'],
       note:'Tu arrives avec beaucoup de chants déjà commencés. Ici on complète tous les rythmes jusqu’à 10 chants, on acquiert le kaina et on ajoute quelques chants de tāmure, ʻūte et pātaʻutaʻu.',
       ry:[['Boléro','complété jusqu’à 10 chants',4],['Hula','complété jusqu’à 10 chants',4],['Valse','complété jusqu’à 10 chants',4],['Marche','complétée jusqu’à 10 chants',4],['Slow rock','complété jusqu’à 10 chants',4],['Reggae','complété jusqu’à 10 chants',4],['Kaina','acquis : 10 chants au total (+6)',6],['Tāmure','2 à 3 chants',3],['ʻŪte','2 à 3 chants',3],['Pātaʻutaʻu','2 à 3 chants',3]],
       ex:['Exercices à venir'] }
@@ -9067,7 +9067,7 @@ body{padding-top:34px;}
     }).join('');
   }
   // Diagrammes affichés directement (sans onglet à ouvrir)
-  var D_PAS = ['C','Am','F','G7'], D_NEW = ['Em','Dm','E7','G','A','D'];
+  var D_PAS = ['C','Am','F','G7'], D_NEW = ['C7','Em','Dm','E7','G','A','D'];
   function accDirect(noms, sansSon){
     // 4 diagrammes par ligne, chacun dans sa petite carte, bien séparés ; réduits pour tenir dans leur colonne
     var avail = (pg && pg.clientWidth ? pg.clientWidth : window.innerWidth) - 44;
@@ -9111,7 +9111,7 @@ body{padding-top:34px;}
       h = '<div class="sh-sec">À savoir déjà (vus en Premiers pas)</div>' + accDirect(D_PAS)
         + '<div class="sh-sec">Nouveau à ce niveau</div>' + accDirect(D_NEW, true) + NOTE_DIESES;
     } else if (k === 'intermediaire') {
-      h = '<div class="sh-sec">Tes accords : choisis la tonalité</div>' + tonBtns('intermediaire', ['C','D','E','F','G','A','B'], tous) + NOTE_DIESES;
+      h = '<div class="sh-sec">Tes accords : choisis la tonalité</div>' + tonBtns('intermediaire', ['C','D','F','G','A'], tous) + NOTE_DIESES;
     } else if (k === 'confirme') {
       h = '<div class="sh-sec">À savoir déjà (appris à l’Intermédiaire)</div>' + tonBtns('confirme_acq', ['C','D','F','G','A'], tous)
         + '<div class="sh-sec">À travailler en plus</div>' + tonBtns('confirme', ['E','B'], tous) + NOTE_DIESES;
@@ -9191,14 +9191,18 @@ body{padding-top:34px;}
     return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^(niv:)?(pas|debutant|intermediaire|confirme)$/.test(S.tab));   // dans un niveau : « Accueil » reste allumé
       return '<button class="' + (actif ? 'on' : '') + '" onclick="mfShTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   }
-  // ── Exercices de Premiers pas : 3 étapes (2, 3 puis 4 accords). On touche un exercice : lecteur animé
-  //    (métronome, flèches ↓ sur 1-2-3-4, ukulélé virtuel qui change d'accord tous les 2 temps / 1 mesure / 2 mesures) ──
-  var ETAPES = [
-    { t:'Étape 1 · Deux accords', ex:[['C ↔ G7',['C','G7']],['C ↔ F',['C','F']],['F ↔ G7',['F','G7']],['C ↔ Am',['C','Am']]] },
-    { t:'Étape 2 · Trois accords', ex:[['C, F, G7',['C','F','G7']],['C, Am, G7',['C','Am','G7']],['Am, F, G7',['Am','F','G7']]] },
-    { t:'Étape 3 · Quatre accords', ex:[['C, Am, F, G7',['C','Am','F','G7']]] }
-  ];
-  var EXOS = []; ETAPES.forEach(function(e, n){ e.ex.forEach(function(x, j){ EXOS.push({ t:x[0], ch:x[1], cle:'p' + n + '-' + j, etape:n }); }); });
+  // ── Exercices de Premiers pas (13 déc. 2026, méthode de Manate) ──
+  //    S'entraîner : les 4 transitions + la suite complète, réglages libres (mesure 4, 3 ou 2 temps ; changement
+  //    toutes les 2 mesures, 1 mesure ou ½ mesure ; pas de ½ mesure en 3 temps). Rien à valider, jamais bloqué.
+  //    Valider : la suite complète C-Am-F-G7 en 5 façons, dans l'ordre (chacune s'ouvre quand celle d'avant est réussie).
+  //    « 2 temps » = méthode de la marche : on compte « 1-2 » pour UN temps, flèche vers le bas sur le « 1 » ; 4 fois « 1-2 » = 1 mesure.
+  var SUITE = ['C','Am','F','G7'];
+  var ENTR = [['C ↔ Am',['C','Am']],['Am ↔ F',['Am','F']],['F ↔ G7',['F','G7']],['G7 ↔ C',['G7','C']],['C, Am, F, G7 (suite complète)',SUITE]];
+  var VALID = [['4 temps · 1 mesure',4,'m1'],['4 temps · ½ mesure',4,'h'],['3 temps · 1 mesure',3,'m1'],['2 temps · 1 mesure',2,'m1'],['2 temps · ½ mesure',2,'h']];
+  var EXOS = [];
+  ENTR.forEach(function(x, j){ EXOS.push({ t:x[0], ch:x[1], cle:'', entr:true }); });
+  VALID.forEach(function(x, j){ EXOS.push({ t:'C, Am, F, G7 · ' + x[0], ch:SUITE, cle:'v' + j, n:j, mes:x[1], div:x[2] }); });
+  var EXOS_V = EXOS.filter(function(x){ return !!x.cle; });
   // ── Déblocage : une étape s'ouvre quand tous les exercices de l'étape d'avant sont réussis.
   //    Réussi = validé par l'élève (« J'ai réussi », après 2 minutes de jeu) ou coché par le prof dans la fiche élève (admin).
   //    Enregistré dans la fiche de l'élève : starterReussis = { 'p0-0': true, … } (false = rebloqué par le prof). ──
@@ -9209,7 +9213,7 @@ body{padding-top:34px;}
     return o;
   }
   function estReussi(cle){ return reussis()[cle] === true; }
-  function etapeOuverte(n){ if (n <= 0) return true; return EXOS.filter(function(x){ return x.etape === n - 1; }).every(function(x){ return estReussi(x.cle); }); }
+  function exoOuvert(x){ if (!x || x.entr || x.n <= 0) return true; return estReussi(EXOS_V[x.n - 1].cle); }
   window.mfShReussi = function(i){
     var x = EXOS[i]; if (!x) return;
     var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_starter_reussis') || '{}') || {}; } catch(e){}
@@ -9226,6 +9230,7 @@ body{padding-top:34px;}
   };
   function majValider(){
     var el = document.getElementById('pl-valider'), x = EXOS[S.exo]; if (!el || !x) return;
+    if (x.entr) { el.innerHTML = '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px;">Entraînement libre : rien à valider ici.</div>'; return; }
     if (estReussi(x.cle)) { el.innerHTML = '<div style="text-align:center;color:#4caf50;font-weight:700;margin-top:10px;">✅ Exercice réussi</div>'; return; }
     var joue = Math.floor((S.joue && S.joue[x.cle]) || 0);
     el.innerHTML = joue >= JEU_MIN
@@ -9233,7 +9238,11 @@ body{padding-top:34px;}
       : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px;">Joue encore ' + String(Math.ceil((JEU_MIN - joue) / 60 * 10) / 10).replace('.', ',') + ' min avec « Lancer » pour pouvoir valider.</div>';
   }
   var PL = { on:false, k:0, t0:0, timer:null, cle:'' };
-  function plRate(){ return S.plRate || 8; }
+  // Réglages du lecteur : imposés pour un exercice à valider, libres pour l'entraînement
+  function plMes(x){ x = x || EXOS[S.exo]; return (x && x.mes) || S.plMes || 4; }          // 4, 3 ou 2 (2 = « 1-2 » par temps)
+  function plTemps(x){ return plMes(x) === 3 ? 3 : 4; }                                     // flèches par mesure
+  function plDiv(x){ x = x || EXOS[S.exo]; var d = (x && x.div) || S.plDiv || 'm1'; return (d === 'h' && plMes(x) === 3) ? 'm1' : d; }
+  function plRate(x){ var t = plTemps(x), d = plDiv(x); return d === 'm2' ? 2 * t : d === 'h' ? t / 2 : t; }
   function plBpm(){ return S.plBpm || 60; }
   function sonUke(){ try { return localStorage.getItem('mf_test_uke') === 'tahitien' ? 'tahitien' : 'hawaien'; } catch(e){ return 'hawaien'; } }
   window.mfShUke = function(v){ try { localStorage.setItem('mf_test_uke', v); } catch(e){} try { strum('C', 70); } catch(e){} rafraichir(); rxRefreshSong(); };
@@ -9389,14 +9398,27 @@ body{padding-top:34px;}
       return;
     }
     if (k === 0) plInfo('', false);
-    var bim = k % 4, idx = Math.floor(k / rate) % ch.length;
+    var tps = plTemps(x), bim = k % tps, idx = Math.floor(k / rate) % ch.length;
     var ghost = ((k + 1) % rate === 0) ? 0.4 : 0;   // doigts fantômes + flèches : uniquement le temps d'avant le changement
     clic(bim === 0);
     if (S.plSon !== false) strum(ch[idx], 25, 0.9);
+    if (S.plVoix !== false) plCompte(x, bim);
     if (st) { st.innerHTML = plStageHtml(x, idx, ghost); PL.cle = 'b'; }
-    S.joue = S.joue || {}; S.joue[x.cle] = (S.joue[x.cle] || 0) + 60 / plBpm(); if (bim === 0) majValider();
+    S.joue = S.joue || {}; if (x.cle) { S.joue[x.cle] = (S.joue[x.cle] || 0) + 60 / plBpm(); if (bim === 0) majValider(); }
     plArrows(bim);
-    plInfo(ch[idx] + ' · temps ' + (bim + 1) + (rate > 4 ? ' · mesure ' + (Math.floor((k % rate) / 4) + 1) + '/' + (rate / 4) : ''));
+    var nbM = rate / tps;
+    plInfo(ch[idx] + ' · ' + (plMes(x) === 2 ? 'temps ' + (bim + 1) + ' (1-2)' : 'temps ' + (bim + 1)) + (nbM > 1 ? ' · mesure ' + (Math.floor((k % rate) / tps) + 1) + '/' + nbM : ''));
+  }
+  // Comptage à voix haute : « un, deux, trois (, quatre) » ; en 2 temps : « un » sur la flèche, « deux » au milieu du temps
+  var MOTS = ['un', 'deux', 'trois', 'quatre'];
+  function plDire(t, fort){
+    try { if (!window.speechSynthesis) return; window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.8; u.pitch = fort ? 1.3 : 1; window.speechSynthesis.speak(u); } catch(e){}
+  }
+  function plCompte(x, bim){
+    if (plMes(x) === 2) {
+      plDire('un', bim === 0);
+      var ms = 60000 / plBpm() / 2; setTimeout(function(){ if (PL.on) plDire('deux'); }, ms);
+    } else plDire(MOTS[bim], bim === 0);
   }
   function plTick(){
     if (!PL.on) return;
@@ -9421,22 +9443,33 @@ body{padding-top:34px;}
     PL.on = true; PL.k = -3; PL.cle = ''; PL.t0 = 0; plBtn(true); plTick();
   };
   function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); try { majValider(); } catch(e){} }
-  window.mfShExo = function(i){ stopMetro(); var x = EXOS[i]; if (x && !etapeOuverte(x.etape)) return; S.exo = (S.exo === i) ? null : i; rafraichir(); };
-  window.mfShRate = function(n){ stopMetro(); S.plRate = n; rafraichir(); };
+  window.mfShExo = function(i){ stopMetro(); var x = EXOS[i]; if (x && !exoOuvert(x)) return; S.exo = (S.exo === i) ? null : i; rafraichir(); };
+  window.mfShDiv = function(d){ stopMetro(); S.plDiv = d; rafraichir(); };
+  window.mfShMes = function(m){ stopMetro(); S.plMes = m; if (m === 3 && S.plDiv === 'h') S.plDiv = 'm1'; rafraichir(); };
+  window.mfShVoix = function(){ stopMetro(); S.plVoix = (S.plVoix === false); rafraichir(); };
   window.mfShBpm = function(d){ stopMetro(); S.plBpm = Math.max(40, Math.min(120, plBpm() + d)); rafraichir(); };
   window.mfShVue = function(v){ stopMetro(); try { choisirVueUkuleleEleve(v); } catch(e){} rafraichir(); rxRefreshSong(); };
   window.mfShSon = function(){ stopMetro(); S.plSon = (S.plSon === false); rafraichir(); rxRefreshSong(); };
   function plPanel(x){
-    var r = plRate();
+    var mes = plMes(x), div = plDiv(x), reg;
+    if (x.entr) {
+      reg = '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Mesure :</div>'
+        + '<div class="sh-row" style="margin-bottom:8px;">' + [[4, '4 temps'], [3, '3 temps'], [2, '2 temps (1-2)']].map(function(o){ return '<button class="sh-btn ' + (mes === o[0] ? 'on' : '') + '" onclick="mfShMes(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
+        + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord toutes les :</div>'
+        + '<div class="sh-row" style="margin-bottom:8px;">' + [['m2', '2 mesures'], ['m1', '1 mesure'], ['h', '½ mesure']].filter(function(o){ return !(mes === 3 && o[0] === 'h'); }).map(function(o){ return '<button class="sh-btn ' + (div === o[0] ? 'on' : '') + '" onclick="mfShDiv(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
+    } else {
+      reg = '<div style="font-size:13px;margin-bottom:8px;">Mesure à <b>' + (mes === 2 ? '2 temps (on compte « 1-2 » pour un temps, la flèche sur le « 1 »)' : mes + ' temps') + '</b>, changement d’accord <b>' + (div === 'h' ? 'toutes les ½ mesures' : 'à chaque mesure') + '</b>.</div>';
+    }
+    if (mes === 2) reg += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">2 temps : « 1-2 » = 1 temps, 4 fois « 1-2 » = 1 mesure. Frappe vers le bas sur le « 1 ».</div>';
     return '<div style="margin:0 0 14px;padding:12px;border:1px solid rgba(201,146,42,.3);border-radius:10px;background:rgba(255,255,255,.03);">'
-      + '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Je change d’accord tous les :</div>'
-      + '<div class="sh-row" style="margin-bottom:8px;">' + [[2, '2 temps'], [4, '1 mesure'], [8, '2 mesures']].map(function(o){ return '<button class="sh-btn ' + (r === o[0] ? 'on' : '') + '" onclick="mfShRate(' + o[0] + ')">' + o[1] + '</button>'; }).join('') + '</div>'
+      + reg
       + '<div class="sh-row" style="margin-bottom:6px;align-items:center;"><button class="sh-btn" onclick="mfShBpm(-5)">−</button><div style="min-width:80px;text-align:center;font-weight:700;">' + plBpm() + ' BPM</div><button class="sh-btn" onclick="mfShBpm(5)">+</button><button class="sh-btn ' + (S.plSon === false ? '' : 'on') + '" style="margin-left:auto;" onclick="mfShSon()">' + (S.plSon === false ? '🔇 Son coupé' : '🔊 Son de l’accord') + '</button></div>'
+      + '<div class="sh-row" style="margin:0 0 8px;"><button class="sh-btn ' + (S.plVoix === false ? '' : 'on') + '" style="font-size:12px;" onclick="mfShVoix()">' + (S.plVoix === false ? '🔇 Voix qui compte' : '🗣 Voix qui compte') + '</button></div>'
       + ukeBtns()
       + '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Ma vue du ukulélé :</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">' + [['droitier', '🤚 Droitier'], ['droitier-miroir', '🤚 Droitier miroir'], ['gaucher', '🤛 Gaucher'], ['gaucher-miroir', '🤛 Gaucher miroir']].map(function(o){ var act = ((eleveActif && eleveActif.vueUkulele) || 'droitier') === o[0]; return '<button class="sh-btn ' + (act ? 'on' : '') + '" style="font-size:12px;" onclick="mfShVue(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>'
       + '<div id="pl-stage">' + plStageHtml(x, 0, 0) + '</div>'
-      + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + [0, 1, 2, 3].map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (i + 1) + '</div></div>'; }).join('') + '</div>'
+      + '<div style="display:flex;justify-content:space-around;margin:6px 0;">' + (plTemps(x) === 3 ? [0, 1, 2] : [0, 1, 2, 3]).map(function(i){ return '<div style="text-align:center;width:25%;"><div id="pl-a' + i + '" style="font-size:34px;line-height:1.1;color:var(--muted);opacity:.45;transition:transform .08s;">↓</div><div style="font-size:12px;color:var(--muted);">' + (mes === 2 ? '1-2' : (i + 1)) + '</div></div>'; }).join('') + '</div>'
       + '<div id="pl-info" style="text-align:center;font-size:13px;color:var(--muted);margin:6px 0 10px;min-height:18px;">Appuie sur Lancer.</div>'
       + '<button id="pl-btn" class="sh-btn on" style="width:100%;" onclick="mfShPlay()">▶ Lancer</button><div id="pl-valider"></div></div>';
   }
@@ -9676,16 +9709,20 @@ body{padding-top:34px;}
     try { stopMetro(); RXSONG = c; S.rxOpen = null; if (!rxSongBeats()) return '<p style="font-size:13px;color:var(--muted);padding:12px;">Pas encore de structure d’accords pour ce chant.</p>'; return '<div id="rx-song-host">' + rxPanel('song') + '</div>'; }
     catch(e){ return ''; }
   };
+  function exoBloc(idx){
+    var x = EXOS[idx], o = S.exo === idx, ok = x.cle && estReussi(x.cle);
+    if (!exoOuvert(x)) return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + esc(x.t) + '</div><div class="ap-d">Réussis d’abord l’exercice d’avant</div></div></div>';
+    return '<div class="ap-bloc" onclick="mfShExo(' + idx + ')"><div class="ap-i">' + (ok ? '✅' : (x.entr ? '🎵' : '🎯')) + '</div><div style="flex:1;"><div class="ap-t">' + esc(x.t) + '</div><div class="ap-d">' + esc(x.ch.join(' → ')) + ' · lecteur animé</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
+      + (o ? plPanel(x) : '');
+  }
   function exosHtml(){
-    var i = 0;
-    return ETAPES.map(function(e, n){
-      return '<div class="sh-sec" style="margin-top:12px;">' + esc(e.t) + '</div>' + e.ex.map(function(x){
-        var idx = i++, o = S.exo === idx, ouv = etapeOuverte(n), ok = estReussi(EXOS[idx].cle);
-        if (!ouv) return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">Réussis d’abord l’étape d’avant</div></div></div>';
-        return '<div class="ap-bloc" onclick="mfShExo(' + idx + ')"><div class="ap-i">' + (ok ? '✅' : '🎯') + '</div><div style="flex:1;"><div class="ap-t">' + esc(x[0]) + '</div><div class="ap-d">' + esc(x[1].join(' → ')) + ' · lecteur animé</div></div><div style="color:var(--muted);font-size:20px;">' + (o ? '⌃' : '⌄') + '</div></div>'
-          + (o ? plPanel(EXOS[idx]) : '');
-      }).join('') + (n === ETAPES.length - 1 ? '<div class="sh-note" style="margin-top:10px;">Quand tu enchaînes les 4 accords sans t’arrêter, tu es prêt pour les premiers chants du Débutant.</div>' : '');
-    }).join('');
+    var h = '<div class="sh-sec" style="margin-top:12px;">🎵 S’entraîner (libre)</div>'
+      + '<p style="font-size:12px;color:var(--muted);margin-bottom:6px;">Flèches vers le bas seulement, sur le métronome. Choisis la mesure (4, 3 ou 2 temps) et quand changer d’accord.</p>';
+    EXOS.forEach(function(x, i){ if (x.entr) h += exoBloc(i); });
+    h += '<div class="sh-sec" style="margin-top:12px;">🎯 Valider (dans l’ordre)</div>'
+      + '<p style="font-size:12px;color:var(--muted);margin-bottom:6px;">La suite complète C, Am, F, G7. Réussis chaque exercice pour ouvrir le suivant. Tous réussis = le Débutant s’ouvre.</p>';
+    EXOS.forEach(function(x, i){ if (!x.entr) h += exoBloc(i); });
+    return h;
   }
   // ── Niveau de l'élève (fiche dans l'admin) et retour là où il en était ──
   var NOMS_NIV = { pas:'Premiers pas', debutant:'Débutant', intermediaire:'Intermédiaire', confirme:'Confirmé' };
@@ -9723,7 +9760,7 @@ body{padding-top:34px;}
       var P = NIVD.pas;
       h = '<div class="card-title">👣 ' + P.nom + '</div>' + barreProg() + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>' + liste(P.crit)
         + '<div class="sh-sec">Mes premiers accords</div>' + accDirect(D_PAS)
-        + '<div class="sh-sec">Exercices</div>' + '<p style="font-size:12px;color:var(--muted);margin-bottom:4px;">Exemples d’enchaînements, d’autres viendront.</p>' + exosHtml()
+        + '<div class="sh-sec">Exercices</div>' + exosHtml()
         + '<div class="sh-sec">Métronome</div>' + metroHtml()
         + '<div class="sh-note">' + esc(P.note) + '</div>';
     } else if (/^niv:/.test(S.tab)) {
@@ -9752,7 +9789,7 @@ body{padding-top:34px;}
   function nivOuvert(k){
     if (k === 'pas') return true;
     var n = ORDRE_NIV.indexOf(nivEleve()); if (n >= ORDRE_NIV.indexOf(k)) return true;   // niveau mis par le prof dans la fiche
-    if (k === 'debutant') return EXOS.every(function(x){ return estReussi(x.cle); });   // Premiers pas réussis
+    if (k === 'debutant') return EXOS_V.every(function(x){ return estReussi(x.cle); });   // Premiers pas réussis (les 5 validations)
     return false;
   }
   function blocNiv(ico, t, d, k, act){
@@ -9761,7 +9798,7 @@ body{padding-top:34px;}
     return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + msg + '</div></div></div>';
   }
   // Progression des Premiers pas : exercices réussis sur le total, avec une barre
-  function progPas(){ var n = EXOS.filter(function(x){ return estReussi(x.cle); }).length; return { n:n, t:EXOS.length }; }
+  function progPas(){ var n = EXOS_V.filter(function(x){ return estReussi(x.cle); }).length; return { n:n, t:EXOS_V.length }; }
   function barreProg(){
     var p = progPas(), pc = Math.round(p.n / p.t * 100), fini = p.n >= p.t;
     return '<div style="margin:0 0 14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Ma progression</span><b style="color:' + (fini ? '#4caf50' : 'var(--orL)') + ';">' + p.n + '/' + p.t + ' exercices réussis</b></div>'
