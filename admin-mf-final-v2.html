@@ -1284,6 +1284,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
     <!-- CHANTS STARTER : chants de chaque niveau, choisis ici, les mêmes pour tous les élèves (config/starter_chants) -->
     <div id="stu-starterchants" class="spage">
       <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">Choisis les chants de chaque niveau du Starter Ukulélé. Ce sont les mêmes pour tous les élèves ; ils voient seulement les chants choisis (case vide = « bientôt »).</p>
+      <button class="btn-sm" style="margin-bottom:10px;" onclick="starterPlacerListe()">📋 Placer ma liste de chants (Débutant 1 à 6, la suite en Confirmé)</button>
       <div id="starter-chants-admin"></div>
     </div>
 
@@ -6519,6 +6520,50 @@ function renderChantsStarterAdmin() {
     });
   });
   box.innerHTML = h;
+}
+// ══ Liste de Manate (13 déc. 2026), dans l'ordre. Les 6 premiers vont en Débutant, la suite dans les cases du Confirmé
+//    du même rythme (pour viser 10 chants par rythme). Ne remplit que les cases vides ; ne retire rien. ══
+const STARTER_LISTE_MANATE = {
+  'Boléro': ['To reo iti maru', 'Pokarekare', 'Mihi au ia oe', 'Je te promets', 'Avec elle', 'Ori au e', 'Poreho', 'Taaroa'],
+  'Hula': ['Taku fare', 'Je voyage de tout partout', 'Pahoho', 'Jolie polynésienne', 'E potii', 'Na oe vairea'],
+  'Marche': ['Viens faire la bringue', 'Rosalie', 'Vini vini', 'I te matete', 'On descend de la montagne', 'Iaorana', 'Vahine sakario e', 'O ka leo'],
+  'Valse': ['Hoe ana', 'Bora bora nui e', 'Apatea e', 'Bonne fête maman', 'A hani to\'u e pererau e', 'La banane', 'Tui hei', 'Tomora\'a anani', 'Topara\'a io\'a'],
+  'Reggae': ['Fafa\'ite', 'Mon pays est beau', 'Mareva e mo\'u', 'Mon ukulele', 'Ruapai e', 'Whakakai marigni', 'Koe anake']
+};
+function _starterCle(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, ''); }
+function _starterRessemble(a, b) {   // ressemblance de 0 à 1 entre deux titres (paires de lettres en commun)
+  const p = x => { const l = []; for (let i = 0; i < x.length - 1; i++) l.push(x.slice(i, i + 2)); return l; };
+  const A = p(a), B = p(b); if (!A.length || !B.length) return 0;
+  let n = 0; const r = B.slice(); A.forEach(x => { const i = r.indexOf(x); if (i >= 0) { n++; r.splice(i, 1); } });
+  return 2 * n / (A.length + B.length);
+}
+function _starterTrouver(titre, chansons) {
+  const k = _starterCle(titre); let best = null, bs = 0;
+  chansons.forEach(c => { const t = _starterCle(c.titre); if (!t) return;
+    let sc = t === k ? 1 : ((t.length >= 5 && k.length >= 5 && (t.indexOf(k) === 0 || k.indexOf(t) === 0)) ? 0.9 : _starterRessemble(k, t));
+    if (sc > bs) { bs = sc; best = c; } });
+  return bs >= 0.8 ? best : null;
+}
+function starterPlacerListe() {
+  const o = _starterLire(), chansons = _starterChansons(), place = [], absents = [], brouillons = [], deja = [];
+  Object.keys(STARTER_LISTE_MANATE).forEach(r => {
+    STARTER_LISTE_MANATE[r].forEach((titre, i) => {
+      const niv = i < 6 ? 'Débutant' : 'Confirmé', n = i < 6 ? i + 1 : i - 5;
+      const N = STARTER_NIVEAUX.find(x => x.nom === niv), ry = N && N.ry.find(x => x[0] === r);
+      if (!ry || n > ry[1]) return;
+      const cle = niv + '|' + r + '|' + n, c = _starterTrouver(titre, chansons);
+      if (!c) { absents.push(r + ' ' + (i + 1) + ' : ' + titre); return; }
+      if (o[cle]) { if (String(o[cle]) !== String(c.id)) deja.push(cle.replace(/\|/g, ' · ') + ' (déjà pris, gardé)'); return; }
+      o[cle] = String(c.id); place.push(cle.replace(/\|/g, ' · ') + ' = ' + c.titre);
+      if (c.statut && c.statut !== 'valide') brouillons.push(c.titre);
+    });
+  });
+  if (place.length) _starterEcrire(o);
+  renderChantsStarterAdmin();
+  alert('✅ Placés : ' + place.length + (place.length ? '\n' + place.join('\n') : '')
+    + (absents.length ? '\n\n⚠ Pas trouvés dans la bibliothèque (à préparer ou titre différent) :\n' + absents.join('\n') : '')
+    + (brouillons.length ? '\n\n📝 Encore en brouillon (les élèves ne les voient pas tant qu’ils ne sont pas publiés) :\n' + brouillons.join('\n') : '')
+    + (deja.length ? '\n\nCases déjà remplies, non changées :\n' + deja.join('\n') : ''));
 }
 function starterRetirerChant(cle) { const o = _starterLire(); delete o[cle]; _starterEcrire(o); renderChantsStarterAdmin(); }
 function starterChoisirChant(cle) {
