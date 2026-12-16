@@ -9285,7 +9285,10 @@ body{padding-top:34px;}
     return o;
   }
   function estReussi(cle){ return reussis()[cle] === true; }
-  function exoOuvert(x){ if (!x || x.entr || x.n <= 0) return true; return estReussi(EXOS_V[x.n - 1].cle); }
+  // 16 déc. 2026 (Manate) : aucun élève n'a encore accès au Starter : TOUT est ouvert pour tester (exercices et niveaux).
+  // Mettre false pour remettre les blocages (Premiers pas dans l'ordre, niveaux qui s'ouvrent quand le précédent est réussi).
+  var MF_STARTER_TOUT_OUVERT = true;
+  function exoOuvert(x){ if (MF_STARTER_TOUT_OUVERT) return true; if (!x || x.entr || x.n <= 0) return true; return estReussi(EXOS_V[x.n - 1].cle); }
   window.mfShReussi = function(i){
     var x = EXOS[i]; if (!x) return;
     var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_starter_reussis') || '{}') || {}; } catch(e){}
@@ -10008,7 +10011,7 @@ body{padding-top:34px;}
   };
   var ORDRE_NIV = ['pas', 'debutant', 'intermediaire', 'confirme'];
   function nivOuvert(k){
-    if (k === 'pas') return true;
+    if (k === 'pas' || MF_STARTER_TOUT_OUVERT) return true;
     var n = ORDRE_NIV.indexOf(nivEleve()); if (n >= ORDRE_NIV.indexOf(k)) return true;   // niveau mis par le prof dans la fiche
     if (k === 'debutant') return EXOS_V.every(function(x){ return estReussi(x.cle); });   // Premiers pas réussis (les 5 validations)
     if (k === 'intermediaire') { var p = progDebutant(); return nivOuvert('debutant') && p.t > 0 && p.n >= p.t; }   // tout le parcours Débutant réussi
