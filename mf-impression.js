@@ -79,10 +79,23 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl">' + (bas ? 'B' : 'H') + '</span></div>';
   }).join('');
   const accords = detecterAccordsHTML(htmlTr);
+  // Accords entre parenthèses, ex. (F7) : ils ont aussi leur diagramme. Et le nom écrit dans les paroles est gardé (Bb reste Bb, pas A#).
+  const nomParoles = {};
+  (function () {
+    const ENH = {'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#'};
+    const re = /<span[^>]*class=["'][^"']*\b(?:accord|chb|ch)\b[^"']*["'][^>]*>([^<]*)<\/span>/gi; let m;
+    while ((m = re.exec(htmlTr || ''))) {
+      const t = (m[1] || '').trim().replace(/^\(\s*/, '').replace(/\s*\)$/, '');
+      const n = t.match(/^[A-G][#b]?/); if (!n) continue;
+      const acc = (ENH[n[0]] || n[0]) + t.slice(n[0].length);
+      if (accords.indexOf(acc) < 0) accords.push(acc);
+      if (!nomParoles[acc]) nomParoles[acc] = t;
+    }
+  })();
   // Diagrammes : droitier ou gaucher selon le bouton 🤜 Droitier / 🤛 Gaucher de la fiche affichée
   const mainImp = _mfMainImpression(cid);
   const dict = _mfDictParMain(mainImp);
-  const diag = accords.filter(a => dict[a]).map(a => '<div class="mfp-d">' + genDiagAdmin(a, false, mainImp) + '<div class="mfp-dn">' + esc(String(dict[a].nom || a).split('/')[0].trim()) + '</div></div>').join('');
+  const diag = accords.filter(a => dict[a]).map(a => '<div class="mfp-d">' + genDiagAdmin(a, false, mainImp) + '<div class="mfp-dn">' + esc(nomParoles[a] || String(dict[a].nom || a).split('/')[0].trim()) + '</div></div>').join('');
   const _motifTitreSection = /^(intro|coupl\w*|pr[eé]-?refrain|refrain|pont|finale?|solo|instrumentale|outro)\s*\d*\s*:?$/i;
   const _sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (trad && !opts.json) trad = trad.filter(l => !_motifTitreSection.test(String(l.t || '').trim()) && _sa(l.t) !== _sa(c.titre));
