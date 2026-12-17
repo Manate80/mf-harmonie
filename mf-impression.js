@@ -89,7 +89,10 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
       const n = t.match(/^[A-G][#b]?/); if (!n) continue;
       const acc = (ENH[n[0]] || n[0]) + t.slice(n[0].length);
       if (accords.indexOf(acc) < 0) accords.push(acc);
-      if (!nomParoles[acc]) nomParoles[acc] = t;
+      if (!nomParoles[acc]) {
+        // Bb : les deux noms, Bb/A# (seulement pour Bb)
+        nomParoles[acc] = n[0] === 'Bb' ? t + '/A#' + t.slice(2) : t;
+      }
     }
   })();
   // Diagrammes : droitier ou gaucher selon le bouton 🤜 Droitier / 🤛 Gaucher de la fiche affichée
