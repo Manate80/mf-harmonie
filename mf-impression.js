@@ -194,6 +194,35 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     // Voix (hommes / femmes / mixte) : couleur propre + soulignement, jamais ramenées aux 4 couleurs de section
     const _CP_VOIX = { 'voix-hommes': '#0088D1', 'voix-femmes': '#D6317F', 'voix-mixte': '#00A040' };
     d.querySelectorAll('.mfp-left *').forEach(el => { const cv = Object.keys(_CP_VOIX).find(k => el.classList && el.classList.contains(k)); if (cv) { el.style.setProperty('color', _CP_VOIX[cv], 'important'); el.style.setProperty('text-decoration', 'underline', 'important'); return; } const v = _couleurPalettePrint(w.getComputedStyle(el).color); if (v) el.style.setProperty('color', v, 'important'); });
+    // Mot de section en fin de ligne sous un accord SANS parenthèses (ex. « Avec elle. cou[C7]plet ») : imprimé comme [(C7)] :
+    // le mot est caché, l'accord s'écrit (C7) dans la couleur de la section (couplet noir, refrain rouge, pont vert, ending bleu).
+    d.querySelectorAll('.mfp-left .ligne').forEach(lig => {
+      if (lig.querySelector('.ligne')) return;
+      const segs = Array.from(lig.querySelectorAll('.seg')).filter(sg => sg.querySelector('.tx'));
+      if (segs.length < 2) return;
+      const txs = segs.map(sg => sg.querySelector('.tx').textContent);
+      const tout = txs.join('');
+      const mm = tout.match(/(^|[\s.,;!?…])(coupl\w*|pr[eé]-?refrain|refrain|finale?|ending|outro|pont)\s*\d*\s*$/i);
+      if (!mm) return;
+      const debut = tout.length - mm[0].length + mm[1].length;
+      const avant = tout.slice(0, debut);
+      if (!avant.trim()) return; // ligne qui n'est qu'un titre de section : traitée plus bas
+      if (/^pont$/i.test(mm[2]) && !/[.,;!?…]\s*$/.test(avant)) return; // « pont » peut être une vraie parole
+      const mot = mm[2].toLowerCase();
+      const coul = /refrain/.test(mot) ? '#FF0000' : (/pont/.test(mot) ? '#00B050' : (/^(finale?|ending|outro)$/.test(mot) ? '#0070C0' : '#000000'));
+      let pos = 0; const dedans = [];
+      segs.forEach((sg, i) => { const deb = pos, fin = pos + txs[i].length; pos = fin;
+        if (fin > debut) dedans.push({ sg, deb, coupe: Math.max(0, debut - deb) }); });
+      const chs = dedans.filter(x => x.deb >= debut).map(x => x.sg.querySelector('.ch')).filter(ch => ch && ch.textContent.trim() && !/^\(.*\)$/.test(ch.textContent.trim()));
+      if (!chs.length) return; // pas d'accord sur le mot : on n'y touche pas
+      dedans.forEach(x => {
+        const tx = x.sg.querySelector('.tx');
+        const nds = []; const tw = d.createTreeWalker(tx, 4); let nd; while ((nd = tw.nextNode())) nds.push(nd);
+        let garde = x.coupe;
+        nds.forEach(n => { const l = n.textContent.length; if (garde >= l) { garde -= l; } else { n.textContent = n.textContent.slice(0, garde); garde = 0; } });
+      });
+      chs.forEach(ch => { ch.textContent = '(' + ch.textContent.trim() + ')'; ch.style.setProperty('color', coul, 'important'); });
+    });
     // Accords en noir dans toutes les sections (seules les paroles gardent leur couleur)
     // Exception : les accords entre parenthèses, en fin de ligne, gardent la couleur de leur section (ils renvoient vers le couplet, le refrain…)
     d.querySelectorAll('.mfp-left .ch, .mfp-left .accord, .mfp-left .chb').forEach(el => {
