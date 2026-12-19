@@ -63,7 +63,12 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   if (!opts.cols3) { const pm = _mfPlaceMode(opts, mode); opts = pm.opts; mode = pm.mode; } // choix de l'utilisateur : dessous / côté, 1 ou 2 lignes
   const esc = t => String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const demi = (typeof cfTransposeDemi !== 'undefined' && cfTransposeDemi[cid]) || (typeof _htmlTransposeState !== 'undefined' && _htmlTransposeState[c.id]) || 0; // tonalité choisie à l'écran
-  const htmlTr = transposerHTMLAccords(((!opts.basique && c.svgImpression) ? c.svgImpression : c.svg).trim(), demi);
+  // Lignes « ✏️ Modifier les lignes » (c.svgImpression) : utilisées seulement si elles ont EXACTEMENT les mêmes accords, dans le même ordre,
+  // que le chant publié (c.svg). Sinon elles sont anciennes (chant corrigé depuis) : on imprime le chant tel qu'il est à l'écran.
+  const _suiteAccords = h => { const re = /<span[^>]*class=["'][^"']*\b(?:accord|chb|ch)\b[^"']*["'][^>]*>([^<]*)<\/span>/gi; const r = []; let m;
+    while ((m = re.exec(h || ''))) { const t = (m[1] || '').replace(/\s+/g, ''); if (t) r.push(t); } return r.join(' '); };
+  const _imprOk = !opts.basique && c.svgImpression && _suiteAccords(c.svgImpression) === _suiteAccords(c.svg);
+  const htmlTr = transposerHTMLAccords((_imprOk ? c.svgImpression : c.svg).trim(), demi);
   // Tonalité d'origine = 1er accord réellement reconnu dans la fiche (même détection que les diagrammes)
   const o = (opts.basique ? (function() { const k = _basiqueCleOrigine(c.svg); return k ? k.tonique : null; })() : null) ?? (function() { for (const x of detecterAccordsHTML(c.svg)) { const i = _cfNoteIdx(x); if (i !== null) return i; } return _cfTonaliteOrigine(c.svg); })();
   const nomTon = o === null ? '' : (_NOTES_FR_PDF.find(x => x[1] === (((o + demi) % 12) + 12) % 12) || [''])[0];
