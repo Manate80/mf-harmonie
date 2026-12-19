@@ -666,6 +666,16 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
     if (left && decalAccords) {
       left.querySelectorAll('.ch,.chb,.accord').forEach(el => { if (!el.querySelector('.ch,.chb,.accord')) el.style.setProperty('translate', decalAccords + 'px 0', 'important'); });
     }
+    // Diagrammes dans l'en-tête mais de la place en bas de page : ils descendent sur leur propre rangée, sous l'en-tête
+    // (comme quand il y a plus de 7 diagrammes). La taille du texte ne change pas ; s'ils ne tiennent pas en bas, ils restent en haut.
+    if (left && !deuxPages) {
+      const hcD = d.querySelector('.mfp-hc .mfp-diags'), headEl = d.querySelector('.mfp-head');
+      if (hcD && headEl) {
+        const hcEl = hcD.parentElement;
+        headEl.parentElement.insertBefore(hcD, headEl.nextSibling);
+        if (page.offsetHeight > dispo) hcEl.appendChild(hcD); // pas assez de place en bas : ils restent dans l'en-tête
+      }
+    }
     // Répartit l'espace vertical restant entre les lignes (moins de vide en bas de page)
     if (left) {
       const zz = parseFloat(w.getComputedStyle(left).zoom) || 1;
