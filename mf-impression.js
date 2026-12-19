@@ -45,6 +45,10 @@ function _mfMainImpression(cid) {
   try { if (typeof eleveActif !== 'undefined' && eleveActif && String(eleveActif.vueUkulele || '').indexOf('gaucher') === 0) return 'gaucher'; } catch (e) {}
   return 'droitier';
 }
+// Flèche bas LONGUE ('L') à l'impression : la même que dans l'admin, pour toutes les impressions (admin et élèves)
+function _mfFlecheLongueImpr() {
+  return '<span style="display:inline-block;transform:translateY(-.262em) scaleY(1.75);transform-origin:50% 0;">↓</span>';
+}
 function _mfDictParMain(main) {
   if (main === 'gaucher') {
     if (typeof getAccordsDictParMain === 'function') return getAccordsDictParMain('gaucher');
@@ -78,10 +82,12 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const logo = window.LOGO_MF_BASE64 || '';
   const rythme = opts.basique ? '' : (c.type || c.rythme || '');
   const frappe = opts.basique ? [] : videoVisuelFrappe(c);
+  // Flèche longue dans le pattern : toutes les lettres B/H descendent d'autant, pour rester alignées et ne jamais toucher la flèche
+  const _flL = frappe.indexOf('L') >= 0 ? ' style="margin-top:12px;"' : '';
   const fl = frappe.map(f => {
-    if (f === '-') return '<div class="mfp-fc"><span class="mfp-f mfp-s">·</span><span class="mfp-fl"></span></div>';
+    if (f === '-') return '<div class="mfp-fc"><span class="mfp-f mfp-s">·</span><span class="mfp-fl"' + _flL + '></span></div>';
     const bas = f === 'B' || f === 'b' || f === 'L', pale = f === 'b' || f === 'h';
-    return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl">' + (bas ? 'B' : 'H') + '</span></div>';
+    return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? _mfFlecheLongueImpr() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl"' + _flL + '>' + (bas ? 'B' : 'H') + '</span></div>';
   }).join('');
   const accords = detecterAccordsHTML(htmlTr);
   // Accords entre parenthèses, ex. (F7) : ils ont aussi leur diagramme. Et le nom écrit dans les paroles est gardé (Bb reste Bb, pas A#).
