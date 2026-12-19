@@ -3544,7 +3544,7 @@ function apepeBuildFrappeHtml(cid, frappe) {
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const opacite = (f === 'h' || f === 'b') ? '.5' : '1';
     const couleur = isDown ? '#e74c3c' : '#27ae60';
-    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const fleche = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     return '<span class="mfp-frappe-symb" id="mfp-frappe-' + cid + '-' + i + '" style="color:' + couleur + ';opacity:' + opacite + ';">' + fleche + '</span>';
   }).join('');
   return '<div class="mfp-frappe-bar"><span class="mfp-frappe-tag">🥁 Frappe</span>' + symboles + '</div>';
@@ -7042,6 +7042,8 @@ function verifierNotifs() {
 // ══ WIDGET PATTERN ÉLÈVE — réplique fonctionnelle EXACTE du widget de la fiche Chanson admin ══
 // Scheduler unifié (bip + flèches sur la même horloge audio) + timing exact tapé (patternTaps),
 // avec repli sur une répartition égale si un pattern plus ancien n'a pas ce timing sauvegardé.
+// Frappe MAIN ('M') : main à plat qui frappe les cordes (reggae). Dessin orange, à la taille du texte.
+function mfMain() { return '<span style="color:#f39c12;display:inline-block;"><svg viewBox="0 0 24 24" width="0.9em" height="1em" fill="currentColor" style="vertical-align:-0.12em"><rect x="5" y="4" width="3" height="11" rx="1.5"/><rect x="8.6" y="2" width="3" height="12" rx="1.5"/><rect x="12.2" y="2.5" width="3" height="12" rx="1.5"/><rect x="15.8" y="5" width="3" height="10" rx="1.5"/><path d="M5 12h13.8v4.5a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"/><rect x="1.8" y="10.5" width="3" height="7.5" rx="1.5" transform="rotate(-35 3.3 14.25)"/></svg></span>'; }
 // Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
 function mfFlecheLongue() { return '↓'; } // la flèche longue n'est visible que dans l'espace élève test et l'admin : ici elle s'affiche comme un ↓ normal
 // Une seule horloge : les flèches sont placées SUR la grille des temps (celle du bip), jamais sur une horloge à part.
@@ -7096,7 +7098,7 @@ function genPatternCardEleve(p, epUid, bpmOverride, compact) {
     const isTransparent = (f === 'h' || f === 'b');
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const color = isDown ? '#e74c3c' : '#27ae60';
-    const sym = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const sym = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacity = isTransparent ? '0.4' : '1';
     return '<span id="ep-sym-'+epUid+'-'+i+'" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:'+tailleSymb+'px;padding:0;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
   }).join('');

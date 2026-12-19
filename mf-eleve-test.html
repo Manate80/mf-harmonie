@@ -3457,7 +3457,7 @@ function apepeBuildFrappeHtml(cid, frappe) {
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const opacite = (f === 'h' || f === 'b') ? '.5' : '1';
     const couleur = isDown ? '#e74c3c' : '#27ae60';
-    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const fleche = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     return '<span class="mfp-frappe-symb" id="mfp-frappe-' + cid + '-' + i + '" style="color:' + couleur + ';opacity:' + opacite + ';">' + fleche + '</span>';
   }).join('');
   return '<div class="mfp-frappe-bar"><span class="mfp-frappe-tag">🥁 Frappe</span>' + symboles + '</div>';
@@ -6725,6 +6725,8 @@ function verifierNotifs() {
 // ══ WIDGET PATTERN ÉLÈVE — réplique fonctionnelle EXACTE du widget de la fiche Chanson admin ══
 // Scheduler unifié (bip + flèches sur la même horloge audio) + timing exact tapé (patternTaps),
 // avec repli sur une répartition égale si un pattern plus ancien n'a pas ce timing sauvegardé.
+// Frappe MAIN ('M') : main à plat qui frappe les cordes (reggae). Dessin orange, à la taille du texte.
+function mfMain() { return '<span style="color:#f39c12;display:inline-block;"><svg viewBox="0 0 24 24" width="0.9em" height="1em" fill="currentColor" style="vertical-align:-0.12em"><rect x="5" y="4" width="3" height="11" rx="1.5"/><rect x="8.6" y="2" width="3" height="12" rx="1.5"/><rect x="12.2" y="2.5" width="3" height="12" rx="1.5"/><rect x="15.8" y="5" width="3" height="10" rx="1.5"/><path d="M5 12h13.8v4.5a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"/><rect x="1.8" y="10.5" width="3" height="7.5" rx="1.5" transform="rotate(-35 3.3 14.25)"/></svg></span>'; }
 // Flèche bas LONGUE ('L') : la même flèche ↓, plus longue vers le bas.
 function mfFlecheLongue() {
   // Même glyphe ↓ que les autres flèches, étiré vers le BAS : le haut reste exactement au niveau des autres flèches (vérifié au pixel près).
@@ -6782,7 +6784,7 @@ function genPatternCardEleve(p, epUid, bpmOverride, compact) {
     const isTransparent = (f === 'h' || f === 'b');
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const color = isDown ? '#e74c3c' : '#27ae60';
-    const sym = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const sym = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacity = isTransparent ? '0.4' : '1';
     return '<span id="ep-sym-'+epUid+'-'+i+'" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:'+tailleSymb+'px;padding:0;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
   }).join('');
@@ -9774,7 +9776,7 @@ body{padding-top:34px;}
         + '<span style="position:absolute;top:-2px;left:0;width:100%;text-align:center;color:#27ae60;opacity:.3;font-size:14px;font-weight:900;line-height:1;">↑</span>'
         + '<span style="position:absolute;bottom:-2px;left:0;width:100%;text-align:center;color:#e74c3c;opacity:.3;font-size:14px;font-weight:900;line-height:1;">↓</span></span>';
       var bas = (f === 'B' || f === 'b' || f === 'L'), tr = (f === 'b' || f === 'h');
-      return '<span id="rx-s' + i + '-' + c.k + '" style="color:' + (bas ? '#e74c3c' : '#27ae60') + ';opacity:' + (tr ? '0.4' : '1') + ';display:inline-block;font-weight:900;font-size:28px;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">' + (f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span>';
+      return '<span id="rx-s' + i + '-' + c.k + '" style="color:' + (bas ? '#e74c3c' : '#27ae60') + ';opacity:' + (tr ? '0.4' : '1') + ';display:inline-block;font-weight:900;font-size:28px;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">' + (f === 'M' ? mfMain() : f === 'L' ? mfFlecheLongue() : (bas ? '↓' : '↑')) + '</span>';
     }).join('') + '</div>';
   }
   function rxBeats(c){
@@ -9791,9 +9793,9 @@ body{padding-top:34px;}
     el.style.transform = 'scale(1.7)'; setTimeout(function(){ if (el) el.style.transform = 'scale(1)'; }, 160);
   }
   // ↓ / ↑ à côté du ukulélé virtuel : s'allume au même instant que la frappe entendue
-  function rxHit(bas, long){
+  function rxHit(bas, long, main){
     var c = RX.c; if (!c) return; var el = document.getElementById('rx-hit-' + c.k); if (!el) return;
-    el.innerHTML = long ? mfFlecheLongue() : (bas ? '↓' : '↑'); el.style.color = bas ? '#e74c3c' : '#27ae60'; el.style.opacity = '1';
+    el.innerHTML = main ? mfMain() : long ? mfFlecheLongue() : (bas ? '↓' : '↑'); el.style.color = bas ? '#e74c3c' : '#27ae60'; el.style.opacity = '1';
     setTimeout(function(){ if (el) el.style.opacity = '0.15'; }, 170);
   }
   function rxInfo(t, grand){
@@ -9853,8 +9855,8 @@ body{padding-top:34px;}
     });
     _patTapsDansTemps(c.taps, c.loop, 0, n, false).forEach(function(x){
       var f = c.seq[x.tap.seqIndex], bas = (f === 'B' || f === 'b' || f === 'L'), leger = (f === 'b' || f === 'h'), tt = T + x.d * sec;
-      if (S.plSon !== false) rxStrumAt(cur, tt, bas, f === 'L' ? 0.045 : (bas ? 0.025 : 0.014), leger ? 0.08 : (bas ? 0.22 : 0.14), bas ? 0.9 : 0.5);
-      rxAt(tt, function(){ rxPulse(x.tap.seqIndex); rxHit(bas, f === 'L'); });
+      if (S.plSon !== false && f !== 'M') rxStrumAt(cur, tt, bas, f === 'L' ? 0.045 : (bas ? 0.025 : 0.014), leger ? 0.08 : (bas ? 0.22 : 0.14), bas ? 0.9 : 0.5);
+      rxAt(tt, function(){ rxPulse(x.tap.seqIndex); rxHit(bas, f === 'L', f === 'M'); });
     });
   }
   function rxSched(){

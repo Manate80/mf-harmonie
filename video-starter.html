@@ -855,6 +855,8 @@ function pulseFrappe(masterUid) {
   }
 }
 
+// Frappe MAIN ('M') : main à plat qui frappe les cordes (reggae). Dessin orange, à la taille du texte.
+function mfMain() { return '<span style="color:#f39c12;display:inline-block;"><svg viewBox="0 0 24 24" width="0.9em" height="1em" fill="currentColor" style="vertical-align:-0.12em"><rect x="5" y="4" width="3" height="11" rx="1.5"/><rect x="8.6" y="2" width="3" height="12" rx="1.5"/><rect x="12.2" y="2.5" width="3" height="12" rx="1.5"/><rect x="15.8" y="5" width="3" height="10" rx="1.5"/><path d="M5 12h13.8v4.5a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"/><rect x="1.8" y="10.5" width="3" height="7.5" rx="1.5" transform="rotate(-35 3.3 14.25)"/></svg></span>'; }
 // Flèche bas LONGUE ('L') : une flèche ↓ plus allongée (hampe + pointe), à la taille du texte qui l'entoure (unités em), couleur = celle du texte.
 function mfFlecheLongue() { return '↓'; } // la flèche longue n'est visible que dans l'espace élève test et l'admin : ici elle s'affiche comme un ↓ normal
 
@@ -864,7 +866,7 @@ function buildFrappeHula(masterUid) {
     const estFantome = (f === 'h' || f === 'b');
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const couleur = isDown ? 'var(--rouge)' : '#27ae60';
-    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const fleche = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacite = estFantome ? 'opacity:.4;' : ''; // fantôme = translucide et visible, garde son emplacement/espacement
     return '<span class="frappe-symbole" id="frappe-' + masterUid + '-' + i + '" style="color:' + couleur + ';' + opacite + '">' + fleche + '</span>';
   }).join('');
@@ -2142,7 +2144,7 @@ function _dessinerFrappeCanvas(ctx, cw, y, masterUid, pas) {
     ctx.fillStyle = couleur;
     ctx.textAlign = 'center';
     ctx.globalAlpha = estFantome ? 0.4 : 1;
-    ctx.fillText(isDown ? '↓' : '↑', x, y);
+    ctx.fillText(o.f === 'M' ? '✋' : (isDown ? '↓' : '↑'), x, y);
     ctx.globalAlpha = 1;
     x += pas;
   });

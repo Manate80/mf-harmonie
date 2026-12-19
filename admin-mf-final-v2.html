@@ -900,7 +900,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         <div class="card">
           <div class="card-title">🥁 Pattern de frappe</div>
           <div class="fg">
-    <div id="pat-builder-seq" style="min-height:52px;background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:8px 4px;font-size:36px;letter-spacing:0;text-align:center;margin-bottom:4px;word-break:break-all;line-height:1.1;"><span style="color:var(--muted);font-size:11px;letter-spacing:normal;">Ajoute des tirets avec "+", puis clique dessus pour placer ↑ ↓</span></div>
+    <div id="pat-builder-seq" style="min-height:52px;background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:8px 4px;font-size:36px;letter-spacing:0;text-align:center;margin-bottom:4px;word-break:break-all;line-height:1.1;"><span style="color:var(--muted);font-size:11px;letter-spacing:normal;">Ajoute des tirets avec "+", puis clique dessus pour placer ↑ ↓ ✋</span></div>
             <div style="font-size:9px;color:var(--muted);text-align:center;margin-bottom:8px;">Clique un tiret : — → ↑ (H) → ↓ (B) → ↑ transparent → ↓ transparent → —</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
               <button type="button" onclick="patAjouterTiret()" style="flex:2;padding:10px;background:rgba(201,146,42,.15);border:1px solid var(--or);color:var(--orL);font-weight:700;font-size:14px;border-radius:4px;cursor:pointer;">+ Tiret</button>
@@ -8739,7 +8739,7 @@ function genPatternCardHtml(p, ctxPrefix, boutonExtraHtml, bpmOverride) {
     const isTransparent = (f === 'h' || f === 'b');
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const color = isDown ? '#e74c3c' : '#27ae60';
-    const sym = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const sym = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     const opacity = isTransparent ? '0.4' : '1';
     return '<span id="bp-sym-'+plUid+'-'+i+'" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:32px;padding:0;margin:0 2px;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
   }).join('');
@@ -11298,7 +11298,7 @@ function apepeBuildFrappeHtml(cid, frappe) {
     const isDown = (f === 'B' || f === 'b' || f === 'L');
     const opacite = (f === 'h' || f === 'b') ? '.5' : '1';
     const couleur = isDown ? '#e74c3c' : '#27ae60';
-    const fleche = (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+    const fleche = (f === 'M') ? mfMain() : (f === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
     return '<span class="mfp-frappe-symb" id="mfp-frappe-' + cid + '-' + i + '" style="color:' + couleur + ';opacity:' + opacite + ';">' + fleche + '</span>';
   }).join('');
   return '<div class="mfp-frappe-bar"><span class="mfp-frappe-tag">🥁 Frappe</span>' + symboles + '</div>';
@@ -12926,6 +12926,8 @@ function _patTapsDansTemps(taps, L, debut, n, rattrapage) {
   }
   return res;
 }
+// Frappe MAIN ('M') : main à plat qui frappe les cordes (reggae). Dessin orange, à la taille du texte.
+function mfMain() { return '<span style="color:#f39c12;display:inline-block;"><svg viewBox="0 0 24 24" width="0.9em" height="1em" fill="currentColor" style="vertical-align:-0.12em"><rect x="5" y="4" width="3" height="11" rx="1.5"/><rect x="8.6" y="2" width="3" height="12" rx="1.5"/><rect x="12.2" y="2.5" width="3" height="12" rx="1.5"/><rect x="15.8" y="5" width="3" height="10" rx="1.5"/><path d="M5 12h13.8v4.5a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"/><rect x="1.8" y="10.5" width="3" height="7.5" rx="1.5" transform="rotate(-35 3.3 14.25)"/></svg></span>'; }
 // Flèche bas LONGUE ('L') : la même flèche ↓, plus longue vers le bas.
 function mfFlecheLongue() {
   // Même glyphe ↓ que les autres flèches, étiré vers le BAS : le haut reste exactement au niveau des autres flèches (vérifié au pixel près).
@@ -12947,7 +12949,7 @@ function patBuilderRender() {
   if (!el) return;
   const seq = patBuilderState.seq;
   if (!seq) {
-    el.innerHTML = '<span style="color:var(--muted);font-size:11px;letter-spacing:normal;">Ajoute des tirets avec "+", puis clique dessus pour placer ↑ ↓</span>';
+    el.innerHTML = '<span style="color:var(--muted);font-size:11px;letter-spacing:normal;">Ajoute des tirets avec "+", puis clique dessus pour placer ↑ ↓ ✋</span>';
   } else {
     el.innerHTML = seq.split('').map(function(c,i){
       if (c === '-') {
@@ -12959,7 +12961,7 @@ function patBuilderRender() {
       const isTransparent = (c === 'h' || c === 'b');
       const isDown = (c === 'B' || c === 'b' || c === 'L');
       const color = isDown ? '#e74c3c' : '#27ae60';
-      const sym = (c === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
+      const sym = (c === 'M') ? mfMain() : (c === 'L') ? mfFlecheLongue() : (isDown ? '↓' : '↑');
       const opacity = isTransparent ? '0.4' : '1';
       return '<span id="pat-sym-'+i+'" onclick="patCycle('+i+')" style="color:'+color+';opacity:'+opacity+';display:inline-block;font-weight:900;font-size:36px;padding:0;margin:0 2px;cursor:pointer;transform:scale(1);transition:transform .15s ease-out;">'+sym+'</span>';
     }).join('');
@@ -12977,7 +12979,7 @@ function patRetirerTiret() {
 }
 function patCycle(i) {
   const chars = patBuilderState.seq.split('');
-  const order = ['-', 'H', 'B', 'L', 'h', 'b'];
+  const order = ['-', 'H', 'B', 'L', 'M', 'h', 'b'];
   const idx = order.indexOf(chars[i]);
   chars[i] = order[(idx + 1) % order.length];
   patBuilderState.seq = chars.join('');
@@ -12992,7 +12994,7 @@ function patBuilderClear() {
   patBuilderRender();
 }
 function patBuilderSync(val) {
-  patBuilderState.seq = (val || '').replace(/[^BHLbh-]/g, '');
+  patBuilderState.seq = (val || '').replace(/[^BHLMbh-]/g, '');
   patBuilderRender();
 }
 function patPulseAnim(i) {

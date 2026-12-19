@@ -45,6 +45,8 @@ function _mfMainImpression(cid) {
   try { if (typeof eleveActif !== 'undefined' && eleveActif && String(eleveActif.vueUkulele || '').indexOf('gaucher') === 0) return 'gaucher'; } catch (e) {}
   return 'droitier';
 }
+// Frappe MAIN ('M') : main à plat qui frappe les cordes (reggae). Dessin orange, à la taille du texte.
+function _mfMainImpr() { return '<span style="color:#f39c12;display:inline-block;"><svg viewBox="0 0 24 24" width="0.9em" height="1em" fill="currentColor" style="vertical-align:-0.12em"><rect x="5" y="4" width="3" height="11" rx="1.5"/><rect x="8.6" y="2" width="3" height="12" rx="1.5"/><rect x="12.2" y="2.5" width="3" height="12" rx="1.5"/><rect x="15.8" y="5" width="3" height="10" rx="1.5"/><path d="M5 12h13.8v4.5a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z"/><rect x="1.8" y="10.5" width="3" height="7.5" rx="1.5" transform="rotate(-35 3.3 14.25)"/></svg></span>'; }
 // Flèche bas LONGUE ('L') à l'impression : la même que dans l'admin, pour toutes les impressions (admin et élèves)
 function _mfFlecheLongueImpr() {
   return '<span style="display:inline-block;transform:translateY(-.262em) scaleY(1.75);transform-origin:50% 0;">↓</span>';
@@ -86,6 +88,7 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
   const _flL = frappe.indexOf('L') >= 0 ? ' style="margin-top:12px;"' : '';
   const fl = frappe.map(f => {
     if (f === '-') return '<div class="mfp-fc"><span class="mfp-f mfp-s">·</span><span class="mfp-fl"' + _flL + '></span></div>';
+    if (f === 'M') return '<div class="mfp-fc"><span class="mfp-f">' + _mfMainImpr() + '</span><span class="mfp-fl"' + _flL + '></span></div>';
     const bas = f === 'B' || f === 'b' || f === 'L', pale = f === 'b' || f === 'h';
     return '<div class="mfp-fc"><span class="mfp-f ' + (bas ? 'mfp-bas' : 'mfp-haut') + (pale ? ' mfp-p' : '') + '">' + (f === 'L' ? _mfFlecheLongueImpr() : (bas ? '↓' : '↑')) + '</span><span class="mfp-fl"' + _flL + '>' + (bas ? 'B' : 'H') + '</span></div>';
   }).join('');
