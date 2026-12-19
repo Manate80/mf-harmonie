@@ -14879,13 +14879,24 @@ async function mfOriginalLignesImpression() {
 // ── Générateur externe (generateur-chants.html, celui des champs) ouvert par-dessus l'admin avec la chanson déjà chargée ──
 async function mfSourceChansonPourGenerateur(c) {
   const lien = (c.jsonLien || (c.generateur && c.generateur.lien) || '').trim();
+  const base = (c.generateur && c.generateur.champs) ? c.generateur : null;
   if (lien) {
     try {
       const r = await fetch(lien, { cache: 'reload' });
-      if (r.ok) { const d = JSON.parse(await r.text()); if (d && d.champs) return _genSourceDepuisData(d, lien); }
+      if (r.ok) {
+        const d = JSON.parse(await r.text());
+        if (d && d.champs) {
+          const j = _genSourceDepuisData(d, lien);
+          // Copie de la base plus récente que le JSON en ligne (envoi du Générateur : traductions, pattern…) : on la garde,
+          // avec les images intégrées (base64) du JSON, absentes de la base (même règle que l'import des JSON)
+          const dBase = Date.parse(base && base.date || '') || 0, dJson = Date.parse(j.date || '') || 0;
+          if (base && dBase > dJson) return Object.assign({}, base, { images: (j.images || []).length > (base.images || []).length ? j.images : (base.images || []), lien: lien });
+          return j;
+        }
+      }
     } catch (e) {}
   }
-  if (c.generateur && c.generateur.champs) return c.generateur;
+  if (base) return base;
   return _genSourceDepuisFiche(c);
 }
 async function mfOuvrirGenerateurChamp(cid) {
@@ -14927,16 +14938,10 @@ function mfFermerGenerateurChamp() { const m = document.getElementById('modal-ge
 async function ouvrirEditeurParoles(cid) {
   const c = (S.get('chansons') || []).find(x => String(x.id) === String(cid));
   if (!c) { toast('⚠ Choisis d\'abord un chant (bouton « Modifier dans le Générateur » de la Bibliothèque)'); return; }
-  // Si le chant vient d'un lien JSON : on relit le JSON à jour (avec ses images) ; sinon la copie gardée dans la base
-  const lien = (c.jsonLien || (c.generateur && c.generateur.lien) || '').trim();
-  if (lien) {
-    try {
-      const r = await fetch(lien, { cache: 'reload' });
-      if (r.ok) { const d = JSON.parse(await r.text()); if (d && d.champs) { _ouvrirEditeurAvec(c, _genSourceDepuisData(d, lien)); return; } }
-    } catch (e) { toast('ℹ Lien JSON illisible, j\'utilise la copie gardée dans la base'); }
-  }
-  if (c.generateur && c.generateur.champs) { _ouvrirEditeurAvec(c, c.generateur); return; }
-  const rec = _genSourceDepuisFiche(c);
+  // La version la plus récente entre le JSON en ligne (avec ses images) et la copie gardée dans la base
+  const src0 = await mfSourceChansonPourGenerateur(c);
+  if (src0 && src0.champs && (c.generateur || src0.lien)) { _ouvrirEditeurAvec(c, src0); return; }
+  const rec = src0 || _genSourceDepuisFiche(c);
   if (!rec) { toast('⚠ Ce chant n\'a pas de fiche Basique ou Starter à reconstruire : importe d\'abord ses fichiers'); return; }
   _ouvrirEditeurAvec(c, rec);
 }
