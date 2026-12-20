@@ -386,7 +386,8 @@ function _imprimerStarterParolesAvecTrad(c, cid, trad, mode, facteurTaille, deca
       const larg = lignesC.map(largeurTexte), tri = larg.filter(x => x > 0).sort((a, b) => a - b);
       const mediane = tri.length ? tri[Math.floor(tri.length / 2)] : 0;
       lignesC.forEach((l, i) => {
-        if (!mediane || larg[i] < mediane * 1.8) return;
+        // Coupée seulement si la ligne ne tient pas dans la largeur de la page (et non plus selon sa longueur par rapport aux autres)
+        if (!mediane || larg[i] <= left.clientWidth - 4) return;
         const segs = Array.from(l.querySelectorAll(':scope > .seg'));
         // Points de coupe possibles : espace dans un texte simple, ou entre deux segments séparés par un espace
         const pts = []; let pos = 0;
