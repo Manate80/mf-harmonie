@@ -1765,18 +1765,43 @@ function genererImmersion(meta){
 // Reconstruit le bloc "Traduction ligne par ligne" à partir du champ m-traduction-lignes (format "original => traduction")
 // Colore le résumé poétique (texte libre) selon les titres de section détectés à l'intérieur
 // (Couplet/Pré-refrain/Refrain/Pont/Finale), pour un rendu cohérent avec le reste du générateur.
+// Couleur des lignes de traduction : d'après les paroles (donneesParoles), pas d'après les titres saisis dans la traduction
+function _cleLigneTrad(s){
+  return String(s||'').replace(/\[[^\]]*\]/g,'').replace(/[\s\-\u2010\u2011.,;:!?…'’"()]/g,'').toLowerCase();
+}
+function _typesParolesParLigne(){
+  var seq = [], parTexte = {};
+  (donneesParoles||[]).forEach(function(bloc){
+    (bloc.lignes||[]).forEach(function(segs){
+      var brut = segs.map(function(s){ return s.texte; }).join('');
+      seq.push(bloc.type);
+      var cle = _cleLigneTrad(brut);
+      if(cle && !(cle in parTexte)) parTexte[cle] = bloc.type;
+    });
+  });
+  return {seq: seq, parTexte: parTexte};
+}
+function _typeLigneTrad(orig, idx, cache){
+  var cle = _cleLigneTrad(orig);
+  if(cle && cache.parTexte[cle]) return cache.parTexte[cle];
+  return cache.seq[idx];
+}
 function construireResumeAvecCouleur(texte){
   var lignes = (texte||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
-  var couleur = COULEURS_SECTION.couplet;
+  var cache = _typesParolesParLigne();
+  var idx = 0;
   var html = '';
   lignes.forEach(function(ligne){
     if(_estLigneMeta(ligne)) return;
     if(estEnteteSection(ligne)){
-      couleur = COULEURS_SECTION[detecterTypeSection(ligne)] || COULEURS_SECTION.couplet;
-      html += '<p style="color:'+couleur+';font-weight:700;margin-top:22px;">'+ligne+'</p>';
-    } else {
-      html += '<p style="color:'+couleur+';margin:0 0 6px;">'+colorerVoixTrad(ligne)+'</p>';
+      var couleurTitre = COULEURS_SECTION[detecterTypeSection(ligne)] || COULEURS_SECTION.couplet;
+      html += '<p style="color:'+couleurTitre+';font-weight:700;margin-top:22px;">'+ligne+'</p>';
+      return;
     }
+    var type = cache.seq[idx] || 'couplet';
+    idx++;
+    var couleur = COULEURS_SECTION[type] || COULEURS_SECTION.couplet;
+    html += '<p style="color:'+couleur+';margin:0 0 6px;">'+colorerVoixTrad(ligne)+'</p>';
   });
   return html;
 }
@@ -1819,6 +1844,7 @@ function construireTraductionLignesHTML(texte){
   if(blocCourant) viderAttente();
 
   var html = '<div style="margin-top:18px;"><div class="trad-lbl">Traduction ligne par ligne</div>';
+  var cacheTypes = _typesParolesParLigne(), ordreTrad = 0;
   blocs.forEach(function(bloc, idx){
     var couleur = COULEURS_SECTION[bloc.type] || COULEURS_SECTION.couplet;
     // Espace bien visible entre deux sections + titre de la section (couplet 1, couplet 2, refrain…)
@@ -1828,8 +1854,10 @@ function construireTraductionLignesHTML(texte){
       html += '<div style="height:28px;"></div>';
     }
     bloc.paires.forEach(function(p){
+      var tPar = _typeLigneTrad(p.orig, ordreTrad++, cacheTypes) || bloc.type;
+      var cPar = COULEURS_SECTION[tPar] || COULEURS_SECTION.couplet;
       // Les voix s'appliquent aussi à la traduction : "hommes" bleu souligné, {femmes} rose, *mixte* vert
-      html += '<div class="trad-l" style="color:'+couleur+';"><span class="o" style="color:'+couleur+';">'+colorerVoixTrad(p.orig)+'</span><br><span class="a">-> '+colorerVoixTrad(p.trad)+'</span></div>';
+      html += '<div class="trad-l" style="color:'+cPar+';"><span class="o" style="color:'+cPar+';">'+colorerVoixTrad(p.orig)+'</span><br><span class="a">-> '+colorerVoixTrad(p.trad)+'</span></div>';
     });
   });
   html += '</div>';
