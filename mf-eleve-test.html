@@ -10060,5 +10060,96 @@ body{padding-top:34px;}
   };
 })();
 </script>
+<!-- ═══ VERSION TEST : Immersion Chant (nouvelle page, même structure que Starter) — ajout seulement ═══ -->
+<script>
+(function(){
+  var S = { tab:'accueil' };
+  function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function bloc(ico, t, d, act){ return '<div class="ap-bloc" onclick="' + act + '"><div class="ap-i">' + ico + '</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + d + '</div></div><div style="color:var(--muted);font-size:20px;">›</div></div>'; }
+  function blocBientot(ico, t, d){ return '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">' + ico + '</div><div style="flex:1;"><div class="ap-t">' + t + '</div><div class="ap-d">' + d + ' · bientôt</div></div></div>'; }
+  function liste(a){ return '<ul class="sh-pts">' + a.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+  var host = document.querySelector('.app-content');
+  var pg = document.createElement('div'); pg.id = 'page-immersionhub'; pg.className = 'page';
+  if (host) host.appendChild(pg);
+
+  // Règles de lecture données par Manate
+  var LECTURE = ['<b>u</b> se lit « ou »', '<b>e</b> se lit « é »', 'Dans les mots venus d’ailleurs et les noms : <b>b</b> → « p », <b>l</b> → « r », <b>s</b> → « t »', 'Une voyelle avec un trait (<b>ā, ē, ī, ō, ū</b>) se tient plus longtemps', 'Le <b>ʼ</b> (ʻeta) : un arrêt net de la voix'];
+  var NIV = {
+    pas:{ ico:'👣', nom:'Premiers pas', d:'Saluer, remercier, les mots repères, lire le reo' },
+    debutant:{ ico:'🌱', nom:'Débutant', d:'Des chants courts et faciles : lire, comprendre, chanter' },
+    intermediaire:{ ico:'🌿', nom:'Intermédiaire', d:'Des chants plus longs' },
+    confirme:{ ico:'🌴', nom:'Confirmé', d:'Chanter par cœur, tous les chants' }
+  };
+  // Phrases de base : celles du Lexique (admin) rangées dans la catégorie « Premiers pas »
+  function phrases(){
+    try {
+      var key = getFormuleKey();
+      return mfRetirerInterro(LS.getArr('lexique_reo')).filter(function(m){ return m.categorie === 'Premiers pas' && (!m.formules || !m.formules.length || m.formules.indexOf(key) !== -1); });
+    } catch(e){ return []; }
+  }
+  function phrasesHtml(){
+    var p = phrases();
+    if (!p.length) return '<p style="font-size:13px;color:var(--muted);font-style:italic;">Les premières phrases arrivent bientôt.</p>';
+    return p.map(function(m){
+      return '<div class="sh-acc" style="cursor:default;"><span class="n" style="font-size:17px;min-width:0;">' + esc(m.mot) + '</span><span style="flex:1;text-align:right;">' + esc(m.definition) + '</span></div>';
+    }).join('');
+  }
+  function onglets(){
+    var T = [['accueil','Accueil'],['outil:lexique-global','Lexique'],['prononciation','Prononciation'],['outil:metronome','Métronome'],['biblio','Bibliothèque']];
+    return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^niv:/.test(S.tab));
+      return '<button class="' + (actif ? 'on' : '') + '" onclick="mfImTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
+  }
+  function render(){
+    var h = '';
+    if (S.tab === 'accueil') {
+      h = '<div class="card-title">🌺 Immersion Chant</div>'
+        + '<p style="font-size:15px;line-height:1.5;margin:0 0 14px;">Pas à pas, apprends le reo māʼohi avec les chants : lire, comprendre, prononcer et chanter.</p>'
+        + '<div class="sh-note" style="margin:0 0 14px;">Commence par les <b>Premiers pas</b></div>'
+        + '<div class="sh-sec">📚 Mes niveaux</div>'
+        + bloc(NIV.pas.ico, NIV.pas.nom, NIV.pas.d, 'mfImTab(\'niv:pas\')')
+        + blocBientot(NIV.debutant.ico, NIV.debutant.nom, NIV.debutant.d)
+        + blocBientot(NIV.intermediaire.ico, NIV.intermediaire.nom, NIV.intermediaire.d)
+        + blocBientot(NIV.confirme.ico, NIV.confirme.nom, NIV.confirme.d)
+        + '<div class="sh-sec">⭐ Espace bonus</div>'
+        + '<p style="font-size:14px;margin-bottom:8px;">Des mots et des notions en plus, pour aller plus loin. Bientôt.</p>';
+    } else if (S.tab === 'niv:pas') {
+      h = '<div class="card-title">👣 Premiers pas</div>'
+        + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>'
+        + liste(['Saluer et accueillir', 'Demander des nouvelles et répondre', 'Remercier et dire au revoir', 'Les mots repères du quotidien', 'Lire le reo : les règles de base'])
+        + '<div class="sh-sec">Mes premières phrases</div>' + phrasesHtml()
+        + '<div class="sh-sec">Lire le reo</div>' + liste(LECTURE)
+        + '<div class="sh-sec">Exercices</div>'
+        + '<p style="font-size:13px;color:var(--muted);font-style:italic;">Écouter, répéter, associer le sens : bientôt.</p>';
+    }
+    pg.innerHTML = onglets() + '<div class="card card-or">' + h + '</div>';
+  }
+  // Outils : ils s'ouvrent dans la page Outils, avec « ‹ Retour à Immersion » en haut
+  function outil(id, filtre){
+    showPage('outils');
+    try {
+      var po = document.getElementById('page-outils'), b = document.getElementById('im-retour-outils');
+      var a = document.getElementById('sh-retour-outils'); if (a) a.remove();
+      if (po && !b) { b = document.createElement('button'); b.id = 'im-retour-outils'; b.className = 'sh-btn on'; b.style.cssText = 'width:100%;margin:0 0 10px;'; b.textContent = '‹ Retour à Immersion';
+        b.onclick = function(){ b.remove(); showPage('immersionhub'); render(); window.scrollTo(0, 0); }; po.insertBefore(b, po.firstChild); }
+    } catch(e){}
+    setTimeout(function(){
+      try { showTool(id, document.querySelector('#tool-tabs-all .tool-tab[data-outil="' + id + '"]')); } catch(e){}
+      if (filtre) try { setLexEleveFiltre(filtre, document.querySelector('#lex-eleve-filtres .tool-tab[onclick*="\'' + filtre + '\'"]')); } catch(e){}
+    }, 50);
+  }
+  window.mfImTab = function(t){
+    if (t.indexOf('outil:') === 0) { outil(t.slice(6)); return; }
+    if (t === 'prononciation') { outil('lexique-global', 'Prononciation'); return; }
+    if (t === 'biblio') { window._imAncien = true; try { window.ouvrirFormule('immersion'); } finally { window._imAncien = false; } return; }
+    S.tab = t; render(); window.scrollTo(0, 0);
+  };
+  // La tuile « Immersion Chant » de l'accueil ouvre cette page ; la liste des chants reste dans « Bibliothèque »
+  var origOuvrir = window.ouvrirFormule;
+  window.ouvrirFormule = function(mode){
+    if (mode === 'immersion' && !window._imAncien) { S.tab = 'accueil'; showPage('immersionhub'); render(); return; }
+    return origOuvrir.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
