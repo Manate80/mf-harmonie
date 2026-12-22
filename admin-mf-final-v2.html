@@ -1196,6 +1196,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6;">Bibliothèque indépendante des chansons — ajoute un mot au fil du projet. Le dispatch par formule se fait ici, mot par mot (pas dans Chanson à finaliser).</p>
         <div class="fg"><label>Catégorie</label>
           <select id="lex-categorie">
+            <option value="Premiers pas">👋 Premiers pas</option>
             <option value="Vocabulaire">📚 Vocabulaire</option>
             <option value="Conjugaison">🔤 Conjugaison</option>
             <option value="Orthographe">✏️ Orthographe</option>
@@ -1490,6 +1491,7 @@ body{background:var(--bg);color:var(--blanc);font-family:'Segoe UI',sans-serif;f
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;" id="lex-filtres">
           <button class="btn-sm on" onclick="setLexFiltre('Tous',this)">Tous</button>
+          <button class="btn-sm" onclick="setLexFiltre('Premiers pas',this)">👋 Premiers pas</button>
           <button class="btn-sm" onclick="setLexFiltre('Vocabulaire',this)">📚 Vocabulaire</button>
           <button class="btn-sm" onclick="setLexFiltre('Conjugaison',this)">🔤 Conjugaison</button>
           <button class="btn-sm" onclick="setLexFiltre('Orthographe',this)">✏️ Orthographe</button>
