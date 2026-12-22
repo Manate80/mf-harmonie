@@ -2419,13 +2419,14 @@ function synchroniserLexiqueAdmin(){
 
 function lexiqueIndex(){
   var idx = {};
-  // Base locale (champ du générateur), puis l'admin par-dessus si une fiche existe déjà pour ce mot
-  var local = lexiqueLocalIndex();
-  Object.keys(local).forEach(function(cle){ idx[cle] = local[cle]; });
+  // Lexique général de l'admin d'abord, puis le lexique de la chanson par-dessus :
+  // un même mot change de sens selon le chant, c'est le sens donné pour CE chant qui s'affiche (22 déc. 2026, Manate)
   (window.lexiqueCharge || []).forEach(function(m){
     var cle = normaliserMotPourMatch(m.mot);
     if(cle) idx[cle] = m;
   });
+  var local = lexiqueLocalIndex();
+  Object.keys(local).forEach(function(cle){ idx[cle] = local[cle]; });
   return idx;
 }
 
