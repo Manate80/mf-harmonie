@@ -10094,6 +10094,78 @@ body{padding-top:34px;}
       return '<div class="sh-acc" style="cursor:default;"><span class="n" style="font-size:17px;min-width:0;">' + esc(m.mot) + '</span><span style="flex:1;text-align:right;">' + esc(m.definition) + '</span></div>';
     }).join('');
   }
+  // ── Jeu « Que veut dire… ? » : une phrase réussie = bon sens trouvé du premier coup.
+  //    Enregistré comme Starter : sur l'appareil + dans la fiche élève (immersionReussis = { 'pp:ʼIa ora na': true, … }). ──
+  function reussis(){
+    var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_immersion_reussis') || '{}') || {}; } catch(e){}
+    try { if (eleveActif && eleveActif.immersionReussis) o = Object.assign({}, o, eleveActif.immersionReussis); } catch(e){}
+    return o;
+  }
+  function cle(m){ return 'pp:' + m.mot; }
+  function progPas(){ var p = phrases(), r = reussis(); return { n:p.filter(function(m){ return r[cle(m)] === true; }).length, t:p.length }; }
+  function pasFini(){ var p = progPas(); return p.t > 0 && p.n >= p.t; }
+  function marquer(k){
+    var o = {}; try { o = JSON.parse(localStorage.getItem('mf_test_immersion_reussis') || '{}') || {}; } catch(e){}
+    o[k] = true; try { localStorage.setItem('mf_test_immersion_reussis', JSON.stringify(o)); } catch(e){}
+    try {
+      if (eleveActif) {
+        eleveActif.immersionReussis = Object.assign({}, eleveActif.immersionReussis || {}); eleveActif.immersionReussis[k] = true;
+        var fn = eleveActif.typeInscription === 'en-ligne' ? window.saveAbonneFirestoreEleve : window.saveEleveFirestoreEleve;
+        if (fn && eleveActif.identifiant) { try { _signalerEcritureLocale(); } catch(e){} fn(eleveActif.identifiant, { immersionReussis: eleveActif.immersionReussis }).catch(function(){ toast('⚠ Échec de la sauvegarde'); }); }
+      }
+    } catch(e){}
+  }
+  function melange(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var Q = null;   // question en cours : { m, choix:[…], rep:null|index, faute:false }
+  function nouvelleQuestion(){
+    var p = phrases(), r = reussis();
+    var reste = p.filter(function(m){ return r[cle(m)] !== true; });
+    if (!reste.length) { Q = null; return; }
+    var m = reste[Math.floor(Math.random() * reste.length)];
+    var autres = melange(p.filter(function(x){ return x.definition !== m.definition; })).slice(0, 2);
+    Q = { m:m, choix:melange([m].concat(autres)), rep:null, faute:false };
+  }
+  function barreProg(){
+    var p = progPas(), pc = p.t ? Math.round(p.n / p.t * 100) : 0, fini = pasFini();
+    return '<div style="margin:0 0 14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Ma progression</span><b style="color:' + (fini ? '#4caf50' : 'var(--orL)') + ';">' + p.n + '/' + p.t + ' phrases réussies</b></div>'
+      + '<div style="height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;"><div style="height:100%;width:' + pc + '%;background:' + (fini ? '#4caf50' : 'var(--or)') + ';"></div></div>'
+      + (fini ? '<div style="font-size:12px;color:#4caf50;margin-top:4px;">Bravo ! Le Débutant est ouvert.</div>' : '') + '</div>';
+  }
+  function quizHtml(){
+    if (!phrases().length) return '<p style="font-size:13px;color:var(--muted);font-style:italic;">Le jeu arrive avec les premières phrases.</p>';
+    if (!Q) return pasFini()
+      ? '<div class="sh-note">Toutes les phrases sont réussies. Tu peux rejouer pour réviser.</div><button class="sh-btn" onclick="mfImRejouer()">🔁 Rejouer</button>'
+      : '<button class="sh-btn on" style="width:100%;" onclick="mfImJouer()">▶ Jouer : « Que veut dire… ? »</button>';
+    var h = '<div style="text-align:center;margin:6px 0 12px;"><div style="font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">Que veut dire…</div>'
+      + '<div style="font-family:Georgia,serif;font-size:28px;color:var(--orL);margin-top:6px;">' + esc(Q.m.mot) + '</div></div>';
+    h += Q.choix.map(function(c, i){
+      var st = '';
+      if (Q.rep !== null) {
+        if (c === Q.m) st = 'border-color:#4caf50;background:rgba(76,175,80,.18);';
+        else if (i === Q.rep) st = 'border-color:#e74c3c;background:rgba(231,76,60,.18);';
+      }
+      return '<button class="sh-acc" style="' + st + '" ' + (Q.rep === null || Q.choix[Q.rep] !== Q.m ? 'onclick="mfImRep(' + i + ')"' : '') + '>' + esc(c.definition) + '</button>';
+    }).join('');
+    if (Q.rep !== null && Q.choix[Q.rep] === Q.m) {
+      h += '<div style="text-align:center;margin:8px 0;color:#4caf50;font-weight:700;">' + (Q.faute ? '✅ C’est ça. On la reverra.' : '✅ Bravo !') + '</div>'
+        + '<button class="sh-btn on" style="width:100%;" onclick="mfImSuivant()">Suivant ›</button>';
+    } else if (Q.rep !== null) {
+      h += '<div style="text-align:center;margin:8px 0;color:#e74c3c;">Pas tout à fait. Essaie encore.</div>';
+    }
+    return h;
+  }
+  window.mfImJouer = function(){ nouvelleQuestion(); rafraichir(); };
+  window.mfImRejouer = function(){ var p = phrases(); Q = null; var m = p[Math.floor(Math.random() * p.length)]; var autres = melange(p.filter(function(x){ return x.definition !== m.definition; })).slice(0, 2); Q = { m:m, choix:melange([m].concat(autres)), rep:null, faute:false, revision:true }; rafraichir(); };
+  window.mfImRep = function(i){
+    if (!Q) return;
+    var bon = Q.choix[i] === Q.m;
+    if (!bon) Q.faute = true;
+    Q.rep = i;
+    if (bon && !Q.faute && !Q.revision) { var avant = pasFini(); marquer(cle(Q.m)); if (!avant && pasFini()) toast('🎉 Bravo ! Le Débutant est ouvert.'); }
+    rafraichir();
+  };
+  window.mfImSuivant = function(){ if (Q && Q.revision) mfImRejouer(); else { nouvelleQuestion(); rafraichir(); } };
+  function rafraichir(){ var y = window.scrollY; render(); window.scrollTo(0, y); }
   function onglets(){
     var T = [['accueil','Accueil'],['outil:lexique-global','Lexique'],['prononciation','Prononciation'],['outil:metronome','Métronome'],['biblio','Bibliothèque']];
     return '<div class="sh-tabs">' + T.map(function(t){ var actif = S.tab === t[0] || (t[0] === 'accueil' && /^niv:/.test(S.tab));
@@ -10106,20 +10178,23 @@ body{padding-top:34px;}
         + '<p style="font-size:15px;line-height:1.5;margin:0 0 14px;">Pas à pas, apprends le reo māʼohi avec les chants : lire, comprendre, prononcer et chanter.</p>'
         + '<div class="sh-note" style="margin:0 0 14px;">Commence par les <b>Premiers pas</b></div>'
         + '<div class="sh-sec">📚 Mes niveaux</div>'
-        + bloc(NIV.pas.ico, NIV.pas.nom, NIV.pas.d, 'mfImTab(\'niv:pas\')')
-        + blocBientot(NIV.debutant.ico, NIV.debutant.nom, NIV.debutant.d)
+        + bloc(NIV.pas.ico, NIV.pas.nom, NIV.pas.d + ' · ' + progPas().n + '/' + progPas().t + ' réussies', 'mfImTab(\'niv:pas\')')
+        + (pasFini() ? bloc(NIV.debutant.ico, NIV.debutant.nom, NIV.debutant.d, 'mfImTab(\'niv:debutant\')')
+          : '<div class="ap-bloc" style="opacity:.5;cursor:default;"><div class="ap-i">🔒</div><div style="flex:1;"><div class="ap-t">' + NIV.debutant.nom + '</div><div class="ap-d">Réussis d’abord toutes les phrases des Premiers pas</div></div></div>')
         + blocBientot(NIV.intermediaire.ico, NIV.intermediaire.nom, NIV.intermediaire.d)
         + blocBientot(NIV.confirme.ico, NIV.confirme.nom, NIV.confirme.d)
         + '<div class="sh-sec">⭐ Espace bonus</div>'
         + '<p style="font-size:14px;margin-bottom:8px;">Des mots et des notions en plus, pour aller plus loin. Bientôt.</p>';
     } else if (S.tab === 'niv:pas') {
-      h = '<div class="card-title">👣 Premiers pas</div>'
+      h = '<div class="card-title">👣 Premiers pas</div>' + barreProg()
         + '<div class="sh-sec">Ce qu’on pose avant le Débutant</div>'
         + liste(['Saluer et accueillir', 'Demander des nouvelles et répondre', 'Remercier et dire au revoir', 'Les mots repères du quotidien', 'Lire le reo : les règles de base'])
         + '<div class="sh-sec">Mes premières phrases</div>' + phrasesHtml()
         + '<div class="sh-sec">Lire le reo</div>' + liste(LECTURE)
-        + '<div class="sh-sec">Exercices</div>'
-        + '<p style="font-size:13px;color:var(--muted);font-style:italic;">Écouter, répéter, associer le sens : bientôt.</p>';
+        + '<div class="sh-sec">Exercice : que veut dire… ?</div>' + quizHtml()
+        + '<p style="font-size:13px;color:var(--muted);font-style:italic;margin-top:12px;">Écouter et répéter : bientôt.</p>';
+    } else if (S.tab === 'niv:debutant') {
+      h = '<div class="card-title">🌱 Débutant</div><p style="font-size:14px;color:var(--muted);font-style:italic;">Les premiers chants arrivent bientôt.</p>';
     }
     pg.innerHTML = onglets() + '<div class="card card-or">' + h + '</div>';
   }
@@ -10141,7 +10216,8 @@ body{padding-top:34px;}
     if (t.indexOf('outil:') === 0) { outil(t.slice(6)); return; }
     if (t === 'prononciation') { outil('lexique-global', 'Prononciation'); return; }
     if (t === 'biblio') { window._imAncien = true; try { window.ouvrirFormule('immersion'); } finally { window._imAncien = false; } return; }
-    S.tab = t; render(); window.scrollTo(0, 0);
+    if (t === 'niv:debutant' && !pasFini()) { toast('🔒 Réussis d’abord les Premiers pas'); t = 'niv:pas'; }
+    Q = null; S.tab = t; render(); window.scrollTo(0, 0);
   };
   // La tuile « Immersion Chant » de l'accueil ouvre cette page ; la liste des chants reste dans « Bibliothèque »
   var origOuvrir = window.ouvrirFormule;
